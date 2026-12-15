@@ -82,3 +82,5 @@ yet." Then switch it on: the Incognito window opens it by itself within a second
   inside Google Sites, use "Open in new tab" first.
 - **Google sign-in doesn't work inside an embed.** That's why the teacher panel is opened
   on its own.
+
+  
