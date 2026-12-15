@@ -14,7 +14,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, getDocs, addDoc, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { firebaseConfig, DEFAULT_BOOK_ID, DEFAULT_BOOK_TITLE } from "./config.js";
 import * as L from "./lib.js";
@@ -245,6 +245,20 @@ const doneKey = (lessonId) => `et-done:${BOOK_ID}:${lessonId}`;
 function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
 function recall(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
 const ticketCache = new Map();
+// This browser's hidden computer id (one exit ticket per computer per class period).
+const DEVICE_KEY = "et-device";
+let sessionDevice = "";
+function deviceId() {
+  let id = recall(DEVICE_KEY);
+  if (!L.validDeviceId(id)) { id = sessionDevice || L.newDeviceId(); store(DEVICE_KEY, id); }
+  sessionDevice = id;
+  return id;
+}
+const lockRef = (lessonId, period) => doc(db, "books", BOOK_ID, "deviceLocks", L.lockIdFor(lessonId, period, deviceId()));
+async function computerAlreadyTurnedIn(lessonId, period) {
+  try { return (await getDoc(lockRef(lessonId, period))).exists(); } catch { return false; }
+}
+const computerUsedMsg = (period) => `This computer already turned in this exit ticket${period ? ` for ${esc(period)}` : ""}. Each computer can turn it in once per class. If that\u2019s a mistake, tell your teacher so they can reset it.`;
 
 async function renderTicket(lessonId, lesson) {
   const tid = L.ticketIdFor(lessonId);
@@ -308,7 +322,8 @@ async function renderTicket(lessonId, lesson) {
       <h1 class="ticket-title">${esc(lesson.title)}</h1>
       <p class="tagline">Show what you learned today. Your teacher reads every one.</p>
     </header>
-    ${already ? `<p class="again-note">${useRoster ? `${esc(savedStudent.name)}, you already turned this one in. Thanks!` : "You already turned this in. You can send a new one if you want to change your answers."}</p>` : ""}
+    ${already ? `<p class="again-note">${useRoster ? `${esc(savedStudent.name)}, you already turned this one in. Thanks!` : "You already turned this in. Thanks!"}</p>` : ""}
+    <p class="again-note computer-used" id="pcNote" hidden></p>
     <form id="etForm" novalidate>
       <section class="et-card who">
         <div class="et-row">
@@ -368,6 +383,24 @@ async function renderTicket(lessonId, lesson) {
     });
   }
   form.addEventListener("change", () => { err.hidden = true; });
+
+  // Has this computer already turned in this ticket for the chosen class period?
+  const pcNote = document.getElementById("pcNote"), sendBtn = document.getElementById("etSend");
+  const chosenPeriod = () => {
+    if (!periods.length) return "";
+    const v = String((form.querySelector("select[name=period]") || {}).value || "");
+    if (useRoster) { const s = state.roster[String((form.querySelector("select[name=student]") || {}).value || "")]; if (s) return s.period || ""; }
+    return v;
+  };
+  async function checkComputer() {
+    const per = chosenPeriod();
+    if (periods.length && !per) { pcNote.hidden = true; sendBtn.disabled = false; return; }
+    const used = await computerAlreadyTurnedIn(lessonId, per);
+    if (currentSheetId() !== tid) return;
+    pcNote.innerHTML = used ? computerUsedMsg(per) : ""; pcNote.hidden = !used; sendBtn.disabled = used;
+  }
+  form.querySelectorAll("select").forEach((sel) => sel.addEventListener("change", checkComputer));
+  checkComputer();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(form);
@@ -395,13 +428,17 @@ async function renderTicket(lessonId, lesson) {
     err.hidden = true;
     const btn = document.getElementById("etSend"); btn.disabled = true; btn.textContent = "Sending\u2026";
     try {
-      if (useRoster) {
-        await setDoc(doc(db, "books", BOOK_ID, "responses", L.responseIdFor(lessonId, sid)), { ...data, createdAt: serverTimestamp() });
-        store(SID_KEY, sid); store(`${doneKey(lessonId)}:${sid}`, "1");
-      } else {
-        await addDoc(collection(db, "books", BOOK_ID, "responses"), { ...data, createdAt: serverTimestamp() });
-        store(doneKey(lessonId), "1");
-      }
+      // The response and this computer's lock are written together; the rules refuse
+      // both if this computer already turned in this ticket for this class period.
+      data.deviceId = deviceId();
+      const respRef = useRoster ? doc(db, "books", BOOK_ID, "responses", L.responseIdFor(lessonId, sid))
+        : doc(collection(db, "books", BOOK_ID, "responses"));
+      const batch = writeBatch(db);
+      batch.set(respRef, { ...data, createdAt: serverTimestamp() });
+      batch.set(lockRef(lessonId, data.period || ""), { responseId: respRef.id, createdAt: serverTimestamp() });
+      await batch.commit();
+      if (useRoster) { store(SID_KEY, sid); store(`${doneKey(lessonId)}:${sid}`, "1"); }
+      else store(doneKey(lessonId), "1");
       store(NAME_KEY, data.name); if (data.period) store(PERIOD_KEY, data.period);
       box.innerHTML = `<div class="notice taped done">
         <div class="eyebrow">Turned in</div>
@@ -413,6 +450,9 @@ async function renderTicket(lessonId, lesson) {
       console.error(e2);
       btn.disabled = false; btn.textContent = "Turn it in \u2192";
       const stillOpen = L.ticketReleased(state.book, lessonId);
+      if (e2.code === "permission-denied" && stillOpen && await computerAlreadyTurnedIn(lessonId, data.period || "")) {
+        err.innerHTML = computerUsedMsg(data.period || ""); err.hidden = false; btn.disabled = true; return;
+      }
       err.textContent = e2.code !== "permission-denied"
         ? "That didn\u2019t send. Check your internet connection and try again."
         : !stillOpen ? "This exit ticket just closed, so it couldn\u2019t be turned in. Let your teacher know."
