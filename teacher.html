@@ -26,7 +26,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot,
-  collection, getDocs, FieldPath, deleteField, query, where
+  collection, getDocs, FieldPath, deleteField, query, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, onAuthStateChanged, signInWithPopup, signOut, GoogleAuthProvider
@@ -379,6 +379,8 @@ function resultsHTML(lesson) {
   const pool = L.latestPerStudent(data.responses).filter((r) => !resPeriod || r.period === resPeriod)
     .sort((a, b) => (a.period || "").localeCompare(b.period || "") || a.name.localeCompare(b.name));
   const sum = L.summarizeResponses(pool, data.key);
+  const shared = L.sameComputerNames(data.responses);
+  const flagged = pool.filter((r) => shared[r.id]).length;
   const q = (data.ticket && data.ticket.question) || {};
   const letters = q.choices ? Object.keys(q.choices).sort() : [];
   const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
@@ -407,26 +409,30 @@ function resultsHTML(lesson) {
         const pic = q.choiceImages && q.choiceImages[k] ? `<img class="thumb" src="${esc(q.choiceImages[k])}" alt="">` : "";
         return bar(right ? "correct" : "", `${k}. ${esc(q.choices[k])}${pic}${right ? " \u2713" : ""}`, sum.choices[k] || 0, sum.answered, why);
       }).join("")}</div></div>` : ""}
+    ${flagged ? `<div class="pc-warn"><strong>Check these:</strong> ${flagged} response${flagged === 1 ? " was" : "s were"} turned in from a computer that also turned this ticket in under a different name. They\u2019re marked below.</div>` : ""}
     ${pool.length ? `<div class="table-scroll"><table>
-      <thead><tr><th>Name</th>${periods.length ? "<th>Period</th>" : ""}<th>Rating</th>${letters.length ? "<th>Answer</th>" : ""}<th>Summary</th><th>Explanation</th><th></th></tr></thead>
-      <tbody>${pool.map((r) => `<tr><td>${esc(r.name)}</td>${periods.length ? `<td>${esc(r.period || "")}</td>` : ""}
+      <thead><tr><th>Name</th>${periods.length ? "<th>Period</th>" : ""}<th title="A short code for the computer it was turned in from">Computer</th><th>Rating</th>${letters.length ? "<th>Answer</th>" : ""}<th>Summary</th><th>Explanation</th><th></th></tr></thead>
+      <tbody>${pool.map((r) => `<tr${shared[r.id] ? ' class="pc-flag"' : ""}><td>${esc(r.name)}${shared[r.id] ? `<div class="pc-same">Same computer as ${shared[r.id].map(esc).join(", ")}</div>` : ""}</td>${periods.length ? `<td>${esc(r.period || "")}</td>` : ""}
+        <td class="pc-code">${esc(L.computerCode(r.deviceId)) || '<span class="muted">\u2014</span>'}</td>
         <td>${esc(L.ratingLabel(r.rating))}</td>
         ${letters.length ? `<td>${esc(r.choice || "")} ${r.choice ? (data.key && r.choice === data.key.correct ? '<span class="tick">\u2713</span>' : '<span class="cross">\u2717</span>') : ""}</td>` : ""}
         <td class="long">${esc(r.summary || "")}</td><td class="long">${esc(r.explain || "")}</td>
-        <td><button class="btn ghost small" type="button" data-clear="${esc(r.id)}" data-clear-lesson="${esc(lesson.id)}" data-clear-name="${esc(r.name)}" title="Let this student turn it in again">Clear</button></td></tr>`).join("")}</tbody>
+        <td><button class="btn ghost small" type="button" data-clear="${esc(r.id)}" data-clear-lesson="${esc(lesson.id)}" data-clear-name="${esc(r.name)}" title="Let this student (and that computer) turn it in again">Clear</button></td></tr>`).join("")}</tbody>
     </table></div>
     <p class="muted small" style="margin:0">${Object.keys(roster).length ? "Clear a response to let that student turn it in again (for example, if they picked the wrong name)." : "If a student turned this in more than once, you\u2019re seeing their latest response. The spreadsheet has every response."}</p>` : ""}`;
 }
 
 function downloadCSV(lesson) {
   const data = resCache.get(lesson.id); if (!data) return;
-  const rows = [["Name", "Period", "Turned in?", "Turned in at", "Rating", "Rating (1-4)", "Answer", "Correct?", "Summary", "Explanation"]];
+  const shared = L.sameComputerNames(data.responses);
+  const rows = [["Name", "Period", "Turned in?", "Turned in at", "Computer", "Same computer as", "Rating", "Rating (1-4)", "Answer", "Correct?", "Summary", "Explanation"]];
   [...data.responses].sort((a, b) => a.createdAt - b.createdAt).forEach((r) => rows.push([
     r.name, r.period || "", "Yes", r.createdAt ? new Date(r.createdAt).toLocaleString() : "",
+    L.computerCode(r.deviceId), (shared[r.id] || []).join(", "),
     L.ratingLabel(r.rating), r.rating, r.choice || "",
     r.choice && data.key ? (r.choice === data.key.correct ? "Yes" : "No") : "", r.summary || "", r.explain || ""]));
   if (Object.keys(roster).length) {
-    for (const m of L.participation(roster, data.responses).missing) rows.push([m.name, m.period || "", "No", "", "", "", "", "", "", ""]);
+    for (const m of L.participation(roster, data.responses).missing) rows.push([m.name, m.period || "", "No", "", "", "", "", "", "", "", "", ""]);
   }
   const blob = new Blob(["\ufeff" + L.toCSV(rows)], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
@@ -664,9 +670,14 @@ async function saveRoster() {
   } catch (e) { rosterMsg = `Didn\u2019t save (${e.code || e.message})`; render(); }
 }
 async function clearResponse(lessonId, responseId, name) {
-  if (!confirm(`Clear ${name}\u2019s response? They\u2019ll be able to turn this exit ticket in again.`)) return;
+  if (!confirm(`Clear ${name}\u2019s response? They\u2019ll be able to turn this exit ticket in again, and so will the computer it came from.`)) return;
   try {
-    await deleteDoc(doc(db, "books", BOOK_ID, "responses", responseId));
+    const cached = resCache.get(lessonId);
+    const r = cached && cached.responses.find((x) => x.id === responseId);
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "books", BOOK_ID, "responses", responseId));
+    if (r && L.validDeviceId(r.deviceId)) batch.delete(doc(db, "books", BOOK_ID, "deviceLocks", L.lockIdFor(lessonId, r.period || "", r.deviceId)));
+    await batch.commit();
     await loadResults(lessonId); render(); toast("Response cleared");
   } catch (e) { toast(`Couldn\u2019t clear (${e.code || e.message})`); }
 }

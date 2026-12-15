@@ -382,3 +382,36 @@ export function lessonForSheet(book, sheetId) {
   for (const [id, l] of Object.entries((book && book.lessons) || {})) if (l && l.sheets && l.sheets[sheetId]) return id;
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// One exit ticket per computer
+// Each browser gets a random hidden id. Turning in an exit ticket also creates a
+// "lock" document named lessonId__period__deviceId; Firestore rules refuse a
+// second one, so that computer can turn the ticket in only once per class period.
+// ---------------------------------------------------------------------------
+export function newDeviceId(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from(rand(20), (b) => chars[b % 36]).join("");
+}
+export function validDeviceId(s) { return typeof s === "string" && /^[a-z0-9]{12,40}$/.test(s); }
+// Must match periodKey() in firestore.rules: the period name with any "/" changed to "-"
+// (a "/" can't be part of a document name).
+export function periodKey(period) { return String(period || "").replace(/\//g, "-"); }
+export function lockIdFor(lessonId, period, deviceId) { return `${lessonId}__${periodKey(period)}__${deviceId}`; }
+// Short code a teacher can compare across results ("Computer K7Q2").
+export function computerCode(deviceId) { return validDeviceId(deviceId) ? deviceId.slice(-4).toUpperCase() : ""; }
+// For each response, the other names turned in from the same computer for this ticket.
+export function sameComputerNames(responses) {
+  const byDevice = new Map();
+  for (const r of responses || []) if (validDeviceId(r.deviceId)) {
+    if (!byDevice.has(r.deviceId)) byDevice.set(r.deviceId, []);
+    byDevice.get(r.deviceId).push(r);
+  }
+  const out = {};
+  for (const r of responses || []) {
+    const group = byDevice.get(r.deviceId) || [];
+    const others = [...new Set(group.filter((x) => x.id !== r.id && x.name !== r.name).map((x) => x.name))];
+    if (others.length) out[r.id] = others;
+  }
+  return out;
+}

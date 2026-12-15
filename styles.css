@@ -452,3 +452,10 @@ code { background: var(--seg); padding: 1px 6px; border-radius: 6px; font-size: 
 .assigned-edit { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 0 12px; }
 .assigned-edit input[type="date"] { border: 2px solid var(--grid-strong); border-radius: var(--radius-sm); background: var(--paper); padding: 3px 8px; font-family: var(--font); font-size: 0.85rem; color: var(--ink); }
 .assigned-edit .hint { font-size: 0.75rem; color: var(--ink-faint); }
+
+/* ---------- One exit ticket per computer ---------- */
+.pc-warn { background: #fff4d6; border: 2px solid #e2b93b; border-radius: var(--radius-sm); padding: 8px 12px; font-size: 0.9rem; }
+tr.pc-flag td { background: #fff8e6; }
+.pc-same { font-size: 0.75rem; font-weight: 600; color: #9a6400; margin-top: 2px; }
+.pc-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; letter-spacing: 0.05em; color: var(--ink-soft); white-space: nowrap; }
+.again-note.computer-used { border-color: #e2b93b; background: #fff4d6; }
