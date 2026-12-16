@@ -415,3 +415,33 @@ export function sameComputerNames(responses) {
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Shuffled answer choices
+// Each computer sees an exit ticket's choices in its own order (stable across
+// reloads). The stored answer is always the original letter, so results don't change.
+// ---------------------------------------------------------------------------
+// Choices that refer to their position or to other choices can't be reordered.
+export function canShuffle(choices) {
+  const texts = Object.values(choices || {}).map((t) => String(t || ""));
+  if (texts.length < 2) return false;
+  return !texts.some((t) => /\b(above|below)\b/i.test(t)
+    || /\b(choices?|answers?|options?)\s+[A-F]\b/i.test(t)
+    || /\b[A-F]\s*(,|and|or|&)\s*[A-F]\b/.test(t));
+}
+function seededRandom(seed) {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
+    const t = (h ^= h >>> 16) >>> 0; return t / 4294967296;
+  };
+}
+// The order to show the original letters in, for this seed (e.g. computer id + lesson).
+export function shuffledLetters(letters, seed) {
+  const out = [...letters]; const rnd = seededRandom(String(seed));
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+// Shuffling is on unless the teacher turned it off.
+export function shuffleOn(book) { return !(book && book.shuffleChoices === false); }

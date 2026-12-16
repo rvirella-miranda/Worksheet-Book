@@ -309,6 +309,8 @@ async function renderTicket(lessonId, lesson) {
   const periods = useRoster ? rosterPeriods.filter(Boolean) : (state.book.periods || []).filter(Boolean);
   const q = t.question || {};
   const letters = q.choices ? Object.keys(q.choices).sort() : [];
+  // Show the choices in this computer's own order; the saved answer is still the original letter.
+  const shown = letters.length && L.shuffleOn(state.book) && L.canShuffle(q.choices) ? L.shuffledLetters(letters, `${deviceId()}|${lessonId}`) : letters;
   const savedSid = recall(SID_KEY);
   const savedStudent = useRoster && state.roster[savedSid] ? { id: savedSid, ...state.roster[savedSid] } : null;
   const already = useRoster ? (savedStudent && recall(`${doneKey(lessonId)}:${savedSid}`)) : recall(doneKey(lessonId));
@@ -352,8 +354,8 @@ async function renderTicket(lessonId, lesson) {
         <p class="et-prompt">${esc(q.stem).replace(/\n/g, "<br>")}</p>
         ${q.image ? `<img class="et-img" src="${esc(q.image)}" alt="${esc(q.imageAlt || "Picture for this question")}">` : ""}
         ${letters.length ? `<fieldset class="et-choices"><legend class="sr-only">Choose one answer</legend>
-          ${letters.map((k) => { const pic = q.choiceImages && q.choiceImages[k]; return `<label class="et-choice${pic ? " has-pic" : ""}"><input type="radio" name="choice" value="${k}" required>
-            <span class="letter">${k}</span><span class="txt">${pic ? `<img class="et-choice-img" src="${esc(pic)}" alt="Choice ${k}${q.choices[k] ? `: ${esc(q.choices[k])}` : ""}">` : ""}${esc(q.choices[k])}</span></label>`; }).join("")}
+          ${shown.map((k, i) => { const pic = q.choiceImages && q.choiceImages[k]; const shownLetter = letters[i]; return `<label class="et-choice${pic ? " has-pic" : ""}"><input type="radio" name="choice" value="${k}" required>
+            <span class="letter">${shownLetter}</span><span class="txt">${pic ? `<img class="et-choice-img" src="${esc(pic)}" alt="Choice ${shownLetter}${q.choices[k] ? `: ${esc(q.choices[k])}` : ""}">` : ""}${esc(q.choices[k])}</span></label>`; }).join("")}
         </fieldset>` : ""}
         <label class="et-field"><span class="et-label">${esc(q.explain || "Explain your thinking.")}</span>
           <textarea name="explain" rows="3" maxlength="${L.LIMITS.explain}" required></textarea></label>

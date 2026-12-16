@@ -459,3 +459,17 @@ tr.pc-flag td { background: #fff8e6; }
 .pc-same { font-size: 0.75rem; font-weight: 600; color: #9a6400; margin-top: 2px; }
 .pc-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; letter-spacing: 0.05em; color: var(--ink-soft); white-space: nowrap; }
 .again-note.computer-used { border-color: #e2b93b; background: #fff4d6; }
+
+/* ---------- Collapsible units (teacher panel) ---------- */
+.unit-card { padding-top: 6px; padding-bottom: 6px; }
+.unit-card.open { padding-bottom: 18px; }
+.unit-toggle { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 10px 2px; cursor: pointer; text-align: left; font: inherit; color: var(--ink); flex-wrap: wrap; }
+.unit-toggle:hover .unit-name { text-decoration: underline; text-underline-offset: 3px; }
+.unit-toggle:focus-visible { outline: 3px solid var(--plum, #6b4f8a); outline-offset: 3px; border-radius: var(--radius-sm); }
+.unit-toggle .chev { width: 10px; height: 10px; border-right: 2.5px solid var(--ink-soft); border-bottom: 2.5px solid var(--ink-soft); transform: rotate(-45deg); transition: transform .15s ease; flex: none; margin-left: 4px; }
+.unit-card.open .unit-toggle .chev { transform: rotate(45deg); }
+.unit-toggle .unit-name { font-family: var(--font-display, inherit); font-size: 1.1rem; font-weight: 600; }
+.unit-toggle .unit-meta { font-size: 0.85rem; color: var(--ink-soft); margin-left: auto; }
+.unit-toggle .unit-meta strong { color: var(--olive, #5c6b3a); font-weight: 600; }
+.unit-body { border-top: 2px dashed var(--grid-strong); margin-top: 6px; padding-top: 14px; }
+.shuffle-setting { margin-top: 14px; }

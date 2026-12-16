@@ -53,6 +53,17 @@ let uploading = false;
 let ticketPending = null;   // exit-ticket pack waiting for confirmation
 let linkPending = null;     // video-link pack waiting for confirmation
 const openResults = new Set();
+// Which units are expanded in the teacher panel (remembered on this computer).
+const UNITS_KEY = `t-open-units:${BOOK_ID}`;
+let openUnits = null;          // Set of unit ids; null until the book first loads
+function loadOpenUnits(groups) {
+  try { const v = JSON.parse(localStorage.getItem(UNITS_KEY) || "null"); if (Array.isArray(v)) return new Set(v.map(String)); } catch {}
+  // First visit: open only the newest unit that has something switched on (or the last unit).
+  const live = groups.filter((g) => g.lessons.some((l) => l.sheetList.some((sh) => L.isReleased(book, sh.id)) || (l.ticket && L.ticketReleased(book, l.id))));
+  const pick = (live.length ? live : groups).slice(-1)[0];
+  return new Set(pick ? [String(pick.unit)] : []);
+}
+function saveOpenUnits() { try { localStorage.setItem(UNITS_KEY, JSON.stringify([...openUnits])); } catch {} }
 const resCache = new Map(); // lessonId -> {ticket, key, responses}
 let resPeriod = "";
 let editing = null;
@@ -122,6 +133,7 @@ onAuthStateChanged(auth, (user) => {
 // ---------- Main render ----------
 function render() {
   const groups = L.groupLessons(book || {});
+  if (openUnits === null && book) openUnits = loadOpenUnits(groups);      // decided once the book has loaded
   const title = (book && book.title) || DEFAULT_BOOK_TITLE;
 
   const units = groups.map((g) => {
@@ -157,7 +169,16 @@ function render() {
         ${linkEdit && linkEdit.lessonId === l.id ? `<div class="res editor" id="lk-${esc(l.id)}" style="grid-column:1/-1">${linksHTML(l)}</div>` : ""}
         ${openResults.has(l.id) ? `<div class="res" id="res-${esc(l.id)}" style="grid-column:1/-1">${resultsHTML(l)}</div>` : ""}
       </div>`).join("");
-    return `<section class="card">
+    const isOpen = !!openUnits && openUnits.has(String(g.unit));
+    const items = g.lessons.flatMap((l) => l.sheetList.map((sh) => sh.id).concat(l.ticket ? [L.ticketIdFor(l.id)] : []));
+    const onCount = items.filter((id) => L.isReleased(book, id)).length;
+    return `<section class="card unit-card${isOpen ? " open" : ""}" id="unit-${esc(g.unit)}">
+      <button class="unit-toggle" type="button" data-unit-toggle="${esc(g.unit)}" aria-expanded="${isOpen}" aria-controls="unit-body-${esc(g.unit)}">
+        <span class="chev" aria-hidden="true"></span>
+        <span class="unit-name">Unit ${esc(g.unit)}: ${esc(g.unitTitle)}</span>
+        <span class="unit-meta">${g.lessons.length} lesson${g.lessons.length === 1 ? "" : "s"}${onCount ? ` \u00b7 <strong>${onCount} open for students</strong>` : ""}</span>
+      </button>
+      ${isOpen ? `<div class="unit-body" id="unit-body-${esc(g.unit)}">
       <div class="row">
         <div class="field" style="flex:1 1 260px"><label class="small muted" for="ut-${esc(g.unit)}">Unit ${esc(g.unit)} title</label>
           <input type="text" id="ut-${esc(g.unit)}" data-unit-title="${esc(g.unit)}" value="${esc(g.unitTitle)}"></div>
@@ -165,6 +186,7 @@ function render() {
         <button class="btn small" data-all="${esc(g.unit)}" data-on="0" type="button">Close all</button>
       </div>
       ${lessons}
+      </div>` : ""}
     </section>`;
   }).join("");
 
@@ -178,10 +200,18 @@ function render() {
       <p class="small muted" style="margin:10px 0 0">Student link for Google Sites: <code>${esc(studentLink(""))}</code></p>
       <div class="field" style="margin-top:14px"><label class="small muted" for="periods">Class periods for exit tickets (separate with commas, e.g. <em>3rd, 5th</em>). Leave blank to skip.</label>
         <input type="text" id="periods" value="${esc(((book && book.periods) || []).join(", "))}"></div>
+      <div class="shuffle-setting">
+        <label class="switch"><input type="checkbox" role="switch" id="shuffleChoices" ${L.shuffleOn(book) ? "checked" : ""}>Shuffle exit ticket answer choices</label>
+        <p class="small muted" style="margin:4px 0 0">Each student\u2019s computer shows the choices in its own order, so the right answer isn\u2019t always in the same spot. Your results still list them in the original order. Questions with choices like \u201cAll of the above\u201d or \u201cBoth A and B\u201d are never shuffled.</p>
+      </div>
     </section>
     ${rosterSection()}
     ${groups.length ? `<h2 style="margin-top:28px">Assign worksheets</h2>
-      <p class="muted small" style="margin:4px 0 0">Turn a switch on to open that worksheet for students. It shows up on their page right away.</p>
+      <div class="row" style="align-items:center;margin-top:4px">
+        <p class="muted small" style="margin:0;flex:1 1 300px">Turn a switch on to open that worksheet for students. It shows up on their page right away. Click a unit to show or hide its lessons.</p>
+        <button class="btn ghost small" type="button" data-units-all="1">Expand all</button>
+        <button class="btn ghost small" type="button" data-units-all="0">Collapse all</button>
+      </div>
       ${units}` : ""}
     <h2 style="margin-top:28px">Add worksheets</h2>
     ${uploadSection()}
@@ -402,6 +432,7 @@ function resultsHTML(lesson) {
     <div><div class="eyebrow plum" style="margin-bottom:6px">Comfort ratings</div>
       <div class="bars">${L.RATINGS.map((r) => bar(`r${r.value}`, esc(r.label), sum.ratings[r.value], sum.total)).join("")}</div></div>
     ${letters.length ? `<div><div class="eyebrow plum" style="margin-bottom:6px">Part 2 answers \u00b7 ${sum.correct} of ${sum.answered} correct</div>
+      ${L.shuffleOn(book) && L.canShuffle(q.choices) ? `<p class="small muted" style="margin:0 0 6px">Shown in your original order. Students saw these choices shuffled, so a student\u2019s \u201cC\u201d may be a different letter here.</p>` : ""}
       <div class="res-q"><div class="stem">${esc(q.stem)}</div>${q.image ? `<img src="${esc(q.image)}" alt="${esc(q.imageAlt || "")}">` : ""}</div>
       <div class="bars" style="margin-top:8px">${letters.map((k) => {
         const right = data.key && data.key.correct === k;
@@ -748,6 +779,21 @@ async function saveLinks() {
 
 // ---------- Events ----------
 function wire() {
+  main.querySelectorAll("[data-unit-toggle]").forEach((b) => b.addEventListener("click", () => {
+    const u = b.dataset.unitToggle;
+    if (!openUnits) openUnits = new Set();
+    if (openUnits.has(u)) openUnits.delete(u); else openUnits.add(u);
+    saveOpenUnits(); render();
+    const card = document.getElementById(`unit-${u}`); if (card && openUnits.has(u)) card.scrollIntoView({ block: "nearest" });
+    const t = main.querySelector(`[data-unit-toggle="${CSS.escape(u)}"]`); if (t) t.focus({ preventScroll: true });
+  }));
+  main.querySelectorAll("[data-units-all]").forEach((b) => b.addEventListener("click", () => {
+    openUnits = b.dataset.unitsAll === "1" ? new Set(L.groupLessons(book || {}).map((g) => String(g.unit))) : new Set();
+    saveOpenUnits(); render();
+  }));
+  const sh = document.getElementById("shuffleChoices");
+  if (sh) sh.addEventListener("change", () => saveFields([[new FieldPath("shuffleChoices"), sh.checked]],
+    sh.checked ? "Answer choices will be shuffled for students" : "Answer choices will show in the original order"));
   const bt = document.getElementById("bookTitle");
   bt.addEventListener("change", () => saveFields([[new FieldPath("title"), bt.value.trim() || DEFAULT_BOOK_TITLE]], "Book title saved"));
 
