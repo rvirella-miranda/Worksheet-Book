@@ -401,6 +401,40 @@ async function loadResults(lessonId) {
   resCache.set(lessonId, { ticket: t.exists() ? t.data() : null, key: k.exists() ? k.data() : null, responses });
 }
 
+function answerLabel(q, k) {
+  const pic = q.choiceImages && q.choiceImages[k] ? `<img class="thumb" src="${esc(q.choiceImages[k])}" alt="">` : "";
+  const t = q.choices && q.choices[k] && String(q.choices[k]).trim() ? esc(q.choices[k]) : (pic ? "" : esc(L.answerText(q, k)));
+  return `${t}${pic}`;
+}
+
+// "What students chose": answers by their words (not letters, which are shuffled per computer),
+// right answer first, then each wrong answer with its note and who chose it.
+function answersHTML(q, key, pool) {
+  const b = L.answerBreakdown(pool, q, key);
+  const pct = (n) => (b.answered ? Math.round((100 * n) / b.answered) : 0);
+  const names = (list) => list.length ? `<div class="who">${list.map((n) => `<span class="pill-name">${esc(n)}</span>`).join(" ")}</div>` : "";
+  const row = (g, cls, note, showNames) => `<div class="barrow ans ${cls}${g.count ? "" : " none"}">
+    <span class="ans-label">${cls === "correct" ? '<span class="tick">\u2713</span> ' : ""}${answerLabel(q, g.letter)}</span>
+    <span class="bartrack"><span class="barfill" style="width:${pct(g.count)}%"></span></span>
+    <span class="ans-n">${g.count}${g.count ? ` <span class="muted">(${pct(g.count)}%)</span>` : ""}</span>
+    ${g.count ? "" : `<span class="why muted">Nobody chose this.</span>`}
+    ${g.count && note ? `<span class="why">${note}</span>` : ""}
+    ${showNames ? names(g.names) : ""}</div>`;
+  const top = b.wrong[0] && b.wrong[0].count ? b.wrong[0] : null;
+  const tied = top && b.wrong[1] && b.wrong[1].count === top.count;
+  const heading = b.correct ? `What students chose \u00b7 ${b.correct.count} of ${b.answered} correct${b.answered ? ` (${pct(b.correct.count)}%)` : ""}` : `What students chose \u00b7 ${b.answered} answered`;
+  return `<div><div class="eyebrow plum" style="margin-bottom:6px">${heading}</div>
+    <div class="res-q"><div class="stem">${esc(q.stem)}</div>${q.image ? `<img src="${esc(q.image)}" alt="${esc(q.imageAlt || "")}">` : ""}</div>
+    ${b.correct && top ? `<div class="mistake-callout"><strong>Most common mistake${tied ? " (tied)" : ""}:</strong> ${answerLabel(q, top.letter)} \u2014 ${top.count} student${top.count === 1 ? "" : "s"} (${pct(top.count)}%)${top.note ? `<div class="small">${esc(top.note)}</div>` : ""}</div>`
+      : b.correct && b.answered ? `<div class="mistake-callout ok"><strong>Everyone who answered got it right.</strong></div>` : ""}
+    <div class="bars ans-bars" style="margin-top:8px">
+      ${b.correct ? row(b.correct, "correct", b.correct.why ? esc(b.correct.why) : "", false) : ""}
+      ${b.wrong.map((g) => row(g, b.correct ? "wrong" : "", esc(g.note), true)).join("")}
+    </div>
+    ${b.blank.length ? `<p class="small muted" style="margin:6px 0 0">Left Part 2 blank: ${b.blank.map(esc).join(", ")}</p>` : ""}
+    <p class="small muted" style="margin:6px 0 0">Answers are shown by their words because students saw the choices in different orders.${b.correct ? " Names are listed under each wrong answer." : " Add an answer key to see which are correct."}</p></div>`;
+}
+
 function resultsHTML(lesson) {
   const data = resCache.get(lesson.id);
   if (!data) return `<p class="muted small">Loading results\u2026</p>`;
@@ -431,22 +465,14 @@ function resultsHTML(lesson) {
         : `<div class="small status-ok"><strong>Everyone${resPeriod ? ` in ${esc(resPeriod)}` : ""} turned it in.</strong></div>`}</div>` : ""}
     <div><div class="eyebrow plum" style="margin-bottom:6px">Comfort ratings</div>
       <div class="bars">${L.RATINGS.map((r) => bar(`r${r.value}`, esc(r.label), sum.ratings[r.value], sum.total)).join("")}</div></div>
-    ${letters.length ? `<div><div class="eyebrow plum" style="margin-bottom:6px">Part 2 answers \u00b7 ${sum.correct} of ${sum.answered} correct</div>
-      ${L.shuffleOn(book) && L.canShuffle(q.choices) ? `<p class="small muted" style="margin:0 0 6px">Shown in your original order. Students saw these choices shuffled, so a student\u2019s \u201cC\u201d may be a different letter here.</p>` : ""}
-      <div class="res-q"><div class="stem">${esc(q.stem)}</div>${q.image ? `<img src="${esc(q.image)}" alt="${esc(q.imageAlt || "")}">` : ""}</div>
-      <div class="bars" style="margin-top:8px">${letters.map((k) => {
-        const right = data.key && data.key.correct === k;
-        const why = right ? (data.key.why ? `Correct. ${esc(data.key.why)}` : "Correct.") : esc((data.key && data.key.wrong && data.key.wrong[k]) || "");
-        const pic = q.choiceImages && q.choiceImages[k] ? `<img class="thumb" src="${esc(q.choiceImages[k])}" alt="">` : "";
-        return bar(right ? "correct" : "", `${k}. ${esc(q.choices[k])}${pic}${right ? " \u2713" : ""}`, sum.choices[k] || 0, sum.answered, why);
-      }).join("")}</div></div>` : ""}
+    ${letters.length ? answersHTML(q, data.key, pool) : ""}
     ${flagged ? `<div class="pc-warn"><strong>Check these:</strong> ${flagged} response${flagged === 1 ? " was" : "s were"} turned in from a computer that also turned this ticket in under a different name. They\u2019re marked below.</div>` : ""}
     ${pool.length ? `<div class="table-scroll"><table>
       <thead><tr><th>Name</th>${periods.length ? "<th>Period</th>" : ""}<th title="A short code for the computer it was turned in from">Computer</th><th>Rating</th>${letters.length ? "<th>Answer</th>" : ""}<th>Summary</th><th>Explanation</th><th></th></tr></thead>
       <tbody>${pool.map((r) => `<tr${shared[r.id] ? ' class="pc-flag"' : ""}><td>${esc(r.name)}${shared[r.id] ? `<div class="pc-same">Same computer as ${shared[r.id].map(esc).join(", ")}</div>` : ""}</td>${periods.length ? `<td>${esc(r.period || "")}</td>` : ""}
         <td class="pc-code">${esc(L.computerCode(r.deviceId)) || '<span class="muted">\u2014</span>'}</td>
         <td>${esc(L.ratingLabel(r.rating))}</td>
-        ${letters.length ? `<td>${esc(r.choice || "")} ${r.choice ? (data.key && r.choice === data.key.correct ? '<span class="tick">\u2713</span>' : '<span class="cross">\u2717</span>') : ""}</td>` : ""}
+        ${letters.length ? `<td class="ans-cell">${r.choice ? answerLabel(q, r.choice) : ""} ${r.choice ? (data.key && r.choice === data.key.correct ? '<span class="tick">\u2713</span>' : '<span class="cross">\u2717</span>') : ""}</td>` : ""}
         <td class="long">${esc(r.summary || "")}</td><td class="long">${esc(r.explain || "")}</td>
         <td><button class="btn ghost small" type="button" data-clear="${esc(r.id)}" data-clear-lesson="${esc(lesson.id)}" data-clear-name="${esc(r.name)}" title="Let this student (and that computer) turn it in again">Clear</button></td></tr>`).join("")}</tbody>
     </table></div>
@@ -456,14 +482,15 @@ function resultsHTML(lesson) {
 function downloadCSV(lesson) {
   const data = resCache.get(lesson.id); if (!data) return;
   const shared = L.sameComputerNames(data.responses);
-  const rows = [["Name", "Period", "Turned in?", "Turned in at", "Computer", "Same computer as", "Rating", "Rating (1-4)", "Answer", "Correct?", "Summary", "Explanation"]];
+  const q = (data.ticket && data.ticket.question) || {};
+  const rows = [["Name", "Period", "Turned in?", "Turned in at", "Computer", "Same computer as", "Rating", "Rating (1-4)", "Answer", "Answer letter (your original order)", "Correct?", "Summary", "Explanation"]];
   [...data.responses].sort((a, b) => a.createdAt - b.createdAt).forEach((r) => rows.push([
     r.name, r.period || "", "Yes", r.createdAt ? new Date(r.createdAt).toLocaleString() : "",
     L.computerCode(r.deviceId), (shared[r.id] || []).join(", "),
-    L.ratingLabel(r.rating), r.rating, r.choice || "",
+    L.ratingLabel(r.rating), r.rating, r.choice ? L.answerText(q, r.choice) : "", r.choice || "",
     r.choice && data.key ? (r.choice === data.key.correct ? "Yes" : "No") : "", r.summary || "", r.explain || ""]));
   if (Object.keys(roster).length) {
-    for (const m of L.participation(roster, data.responses).missing) rows.push([m.name, m.period || "", "No", "", "", "", "", "", "", "", "", ""]);
+    for (const m of L.participation(roster, data.responses).missing) rows.push([m.name, m.period || "", "No", "", "", "", "", "", "", "", "", "", ""]);
   }
   const blob = new Blob(["\ufeff" + L.toCSV(rows)], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");

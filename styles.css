@@ -426,7 +426,7 @@ code { background: var(--seg); padding: 1px 6px; border-radius: 6px; font-size: 
 .et-card select:disabled { opacity: 0.6; }
 .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .roster-grid textarea { width: 100%; border: 2px solid var(--grid-strong); border-radius: var(--radius-sm); background: var(--paper); padding: 8px 10px; font-family: var(--font); font-size: 0.92rem; line-height: 1.5; resize: vertical; }
-.participation .pill-name { display: inline-block; background: var(--pink); color: var(--pink-ink); border-radius: 999px; padding: 2px 10px; margin: 3px 2px 0 0; font-size: 0.82rem; font-weight: 500; }
+.participation .pill-name, .who .pill-name { display: inline-block; background: var(--pink); color: var(--pink-ink); border-radius: 999px; padding: 2px 10px; margin: 3px 2px 0 0; font-size: 0.82rem; font-weight: 500; }
 
 /* ---------- Refresher links ---------- */
 .refresh { display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -473,3 +473,17 @@ tr.pc-flag td { background: #fff8e6; }
 .unit-toggle .unit-meta strong { color: var(--olive, #5c6b3a); font-weight: 600; }
 .unit-body { border-top: 2px dashed var(--grid-strong); margin-top: 6px; padding-top: 14px; }
 .shuffle-setting { margin-top: 14px; }
+
+/* What students chose */
+.barrow.ans .ans-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.barrow.ans .ans-label .thumb { max-height: 48px; }
+.barrow.ans .ans-n { white-space: nowrap; }
+.ans-bars .barrow { grid-template-columns: minmax(9.5rem, 14rem) 1fr 4.2rem; }
+.barrow.wrong .barfill { background: var(--pink-t1); }
+.barrow.none { opacity: .55; }
+.barrow .who { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px; margin: -6px 0 4px; }
+.who .pill-name { margin-top: 0; background: #fbe3e0; }
+.mistake-callout { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #fff3e6; border-left: 4px solid #e8913a; }
+.mistake-callout.ok { background: #eaf7f0; border-left-color: #3aa76d; }
+.mistake-callout .thumb { max-height: 40px; vertical-align: middle; }
+td.ans-cell .thumb { max-height: 40px; vertical-align: middle; }

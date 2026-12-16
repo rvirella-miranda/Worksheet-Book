@@ -445,3 +445,31 @@ export function shuffledLetters(letters, seed) {
 }
 // Shuffling is on unless the teacher turned it off.
 export function shuffleOn(book) { return !(book && book.shuffleChoices === false); }
+
+// ---------------------------------------------------------------------------
+// What students chose: answers by their text, with who chose each wrong answer
+// ---------------------------------------------------------------------------
+// The words of an answer choice (or a stand-in for a picture-only choice).
+export function answerText(question, letter) {
+  const q = question || {}; const t = q.choices && q.choices[letter];
+  if (t && String(t).trim()) return String(t);
+  if (q.choiceImages && q.choiceImages[letter]) return "Picture answer";
+  return letter ? `Answer ${letter}` : "";
+}
+// { answered, correct: {letter,text,image,count,names,why}, wrong: [...most chosen first], blank: [names] }
+export function answerBreakdown(responses, question, key) {
+  const q = question || {}; const letters = q.choices ? Object.keys(q.choices).sort() : [];
+  const groups = {};
+  for (const k of letters) groups[k] = { letter: k, text: answerText(q, k), image: (q.choiceImages && q.choiceImages[k]) || "",
+    count: 0, names: [], note: (key && key.wrong && key.wrong[k]) || "" };
+  let answered = 0; const blank = [];
+  for (const r of responses || []) {
+    if (r.choice && groups[r.choice]) { groups[r.choice].count++; groups[r.choice].names.push(r.name); answered++; }
+    else blank.push(r.name);
+  }
+  const correctLetter = key && groups[key.correct] ? key.correct : null;
+  const correct = correctLetter ? { ...groups[correctLetter], why: (key && key.why) || "" } : null;
+  const wrong = letters.filter((k) => k !== correctLetter).map((k) => groups[k])
+    .sort((a, b) => b.count - a.count || a.letter.localeCompare(b.letter));
+  return { answered, correct, wrong, blank };
+}
