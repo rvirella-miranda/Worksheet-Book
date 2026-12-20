@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standards Tracker</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✅</text></svg>">
+<link rel="stylesheet" href="styles.css">
+<style>
+/* Standards tracker: which standards the open (taught) worksheets cover. Uses the book's styles.css look. */
+.st-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 18px; }
+.st-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
+.st-stats .stat { cursor: pointer; font: inherit; color: inherit; }
+.st-stats .stat[aria-pressed="true"] { border-width: 3px; box-shadow: 4px 4px 0 var(--outline); }
+.st-stats .stat:nth-child(2) { transform: rotate(0.6deg); }
+.st-stats .stat:nth-child(4) { transform: rotate(-0.6deg); }
+.stat.k-taught .n { color: var(--mint-ink); } .stat.k-coming .n { color: var(--sky-ink); }
+.stat.k-nosheet .n { color: var(--butter-ink); } .stat.k-missing .n { color: var(--danger); }
+@media (max-width: 640px) { .st-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.courses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 22px; margin-top: 34px; }
+.course-card { --t1: var(--mint-t1); --t2: var(--mint-t2); background: var(--surface); border: 2px solid var(--outline); border-radius: var(--radius); padding: 22px 18px 16px; box-shadow: 5px 5px 0 var(--lav-sh); }
+.course-card:nth-child(2) { --t1: var(--lav-t1); --t2: var(--lav-t2); }
+.course-card:nth-child(3) { --t1: var(--sky-t1); --t2: var(--sky-t2); }
+.course-card h3 { font-family: var(--font); font-weight: 700; font-size: 1.05rem; }
+.course-card .big { font-family: var(--serif); font-weight: 600; font-size: 1.9rem; line-height: 1.1; margin: 6px 0 0; }
+.course-card .big small { font-family: var(--font); font-size: 0.85rem; font-weight: 500; color: var(--ink-soft); }
+.stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; border: 2px solid var(--outline); background: var(--grid); margin: 10px 0 8px; }
+.stack span { display: block; height: 100%; }
+.c-taught { background: var(--mint-t1); } .c-coming { background: var(--sky-t1); } .c-nosheet { background: var(--butter-t1); } .c-missing { background: var(--pink-t1); }
+.keyrow { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 0.8rem; color: var(--ink-soft); }
+.keyrow i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+.st-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: center;
+  margin-top: 34px; padding: 12px 0; background: var(--paper); border-bottom: 2px dashed var(--grid-strong); }
+.st-bar .seg { margin: 0; }
+#q { flex: 1 1 220px; max-width: 360px; border: 2px solid var(--outline); border-radius: 999px; background: var(--surface); padding: 8px 14px; font-size: 1rem; }
+#count { font-family: var(--serif); font-style: italic; color: var(--ink-soft); }
+
+.course-h { text-align: center; margin: 40px 0 8px; }
+.dom { margin: 26px 0 8px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--eyebrow-plum); }
+.srow { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; background: var(--surface);
+  border: 2px solid var(--grid-strong); border-left: 8px solid var(--edge); border-radius: 12px; padding: 12px 16px; margin-top: 10px; }
+.srow.taught { --edge: var(--mint-t1); } .srow.coming { --edge: var(--sky-t1); } .srow.nosheet { --edge: var(--butter-t1); } .srow.missing { --edge: var(--pink-t1); border-color: var(--pink-t2); }
+.srow .code { font-weight: 700; white-space: nowrap; }
+.srow .desc { margin: 0; font-family: var(--serif); font-weight: 600; }
+.pill { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; white-space: nowrap; border: 2px solid; }
+.pill.taught { background: var(--mint); color: var(--mint-ink); border-color: var(--mint-t1); }
+.pill.coming { background: var(--sky); color: var(--sky-ink); border-color: var(--sky-t1); }
+.pill.nosheet { background: var(--butter); color: var(--butter-ink); border-color: var(--butter-t1); }
+.pill.missing { background: var(--pink); color: var(--pink-ink); border-color: var(--pink-t1); }
+.srow .more { grid-column: 2 / 4; font-size: 0.88rem; }
+.srow .more p { margin: 4px 0 0; color: var(--ink-soft); }
+.srow .add { color: var(--pink-ink); font-weight: 600; }
+.lchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lchip { font-size: 0.78rem; padding: 2px 10px; border-radius: 999px; border: 1.5px dashed var(--grid-strong); color: var(--ink-soft); }
+.lchip.open { border: 1.5px solid var(--mint-t1); background: var(--mint); color: var(--mint-ink); font-weight: 600; }
+.lchip.open::before { content: "\2713  "; }
+.empty { text-align: center; font-style: italic; color: var(--ink-soft); margin-top: 30px; }
+.untagged { margin-top: 40px; }
+.untagged ul { margin: 8px 0 0; padding-left: 1.2em; }
+@media (max-width: 640px) { .srow { grid-template-columns: minmax(0, 1fr) auto; } .srow .desc, .srow .more { grid-column: 1 / 3; } }
+@media (prefers-reduced-motion: reduce) { .st-stats .stat { transform: none !important; } }
+
+@media print {
+  @page { size: letter; margin: 0.45in; }
+  body { background: #fff; background-image: none; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .st-actions, .st-bar, .page-foot { display: none !important; }
+  .wrap { max-width: none; padding: 0; }
+  .st-stats .stat, .course-card { transform: none !important; box-shadow: none; }
+  .taped::before { display: none; }
+  .courses { grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .course-h { break-before: page; margin-top: 0; } .course-h.first { break-before: auto; margin-top: 18px; }
+  .srow { break-inside: avoid; padding: 5px 10px; margin-top: 4px; border-width: 1px; border-left-width: 5px; grid-template-columns: 76px minmax(0, 1fr) auto; }
+  .pill { font-size: 8px; padding: 1px 6px; border-width: 1px; } .srow .more { font-size: 10px; } .lchip { font-size: 9px; padding: 0 6px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Mrs. Miranda’s Class</div>
+    <h1>Standards Tracker</h1>
+    <p class="tagline">Every Grade 7, Grade 8 and Algebra 1 standard, checked off as you open lessons in the Pre-Algebra and Algebra 1 worksheet books.</p>
+    <div class="st-actions">
+      <button class="btn primary" id="printBtn" type="button">Print</button>
+      <button class="btn" id="csvBtn" type="button">Download spreadsheet</button>
+      <a class="btn" href="teacher.html">Algebra 1 teacher panel</a>
+      <a class="btn" href="teacher.html?book=prealgebra">Pre-Algebra teacher panel</a>
+    </div>
+  </header>
+  <div id="app"><p class="muted" style="text-align:center;margin-top:30px">Loading both worksheet books…</p></div>
+  <footer class="page-foot">A lesson counts as taught once any of its worksheets or its exit ticket is open for students.
+    Standards are the Illinois Learning Standards for Mathematics (Common Core). Tag a lesson with its <strong>Standards</strong> button in the teacher panel.</footer>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig } from "./config.js";
+import * as L from "./lib.js";
+import { STANDARDS, GRADES, BOOKS, tagsFor } from "./standards.js";
+
+const db = getFirestore(initializeApp(firebaseConfig));
+const app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const STATUS = { taught: "Taught", coming: "Coming up", nosheet: "No worksheet", missing: "Missing" };
+const HELP = {
+  taught: "A lesson that teaches it is open for students.",
+  coming: "It has worksheet lessons, but none are open yet.",
+  nosheet: "No worksheet lesson teaches it yet.",
+  missing: "Not in either pacing guide.",
+};
+const books = {};          // bookId -> book doc data (or null while loading)
+const loaded = new Set();
+const ui = { grade: "all", status: "all", q: "" };
+
+for (const id of Object.keys(BOOKS)) {
+  onSnapshot(doc(db, "books", id), (snap) => {
+    books[id] = snap.exists() ? snap.data() : { lessons: {}, released: {} };
+    loaded.add(id); render();
+  }, (err) => {
+    console.error(err);
+    app.innerHTML = `<div class="notice taped"><h2>The books didn’t load</h2><p class="muted">Check your internet connection, then reload the page.</p></div>`;
+  });
+}
+
+// Every standard with its lessons (only lessons that are in the book) and its status.
+function compute() {
+  const lessonsByCode = new Map();
+  const untagged = [];
+  for (const [bookId, name] of Object.entries(BOOKS)) {
+    const book = books[bookId] || {};
+    for (const g of L.groupLessons(book)) for (const l of g.lessons) {
+      const codes = tagsFor(bookId, l.id, l);
+      if (!codes) { untagged.push({ book: name, l }); continue; }
+      const entry = { book: name, bookId, id: l.id, unit: l.unit, num: l.num, title: l.title, open: L.lessonOpen(book, l), assigned: l.assigned };
+      for (const c of codes) { if (!lessonsByCode.has(c)) lessonsByCode.set(c, []); lessonsByCode.get(c).push(entry); }
+    }
+  }
+  const rows = STANDARDS.map((s) => {
+    const lessons = (lessonsByCode.get(s.code) || []).sort((a, b) => a.book.localeCompare(b.book) * -1 || L.compareUnits(a.unit, b.unit) || a.num - b.num);
+    const status = lessons.some((l) => l.open) ? "taught" : lessons.length ? "coming" : s.plan === "missing" ? "missing" : "nosheet";
+    return { ...s, lessons, status };
+  });
+  return { rows, untagged };
+}
+
+function chip(l) {
+  const when = l.open && L.validDate(l.assigned) ? ` · ${L.formatAssigned(l.assigned)}` : "";
+  return `<span class="lchip${l.open ? " open" : ""}" title="${l.open ? "Open for students" : "Not open yet"}">${esc(l.book === "Algebra 1" ? "Alg 1" : "Pre-Alg")} U${esc(l.unit)}-${String(l.num).padStart(2, "0")} ${esc(l.title)}${esc(when)}</span>`;
+}
+
+function render() {
+  if (loaded.size < Object.keys(BOOKS).length) return;
+  const { rows, untagged } = compute();
+  const count = (list, k) => list.filter((r) => r.status === k).length;
+
+  const stats = Object.keys(STATUS).map((k) => `<button type="button" class="stat k-${k}" data-status="${k}" aria-pressed="${ui.status === k}" title="${esc(HELP[k])}">
+    <div class="n">${count(rows, k)}</div><div class="l">${STATUS[k]}</div></button>`).join("");
+
+  const courses = Object.entries(GRADES).map(([g, name]) => {
+    const r = rows.filter((x) => x.grade === g), t = r.length, w = (k) => (100 * count(r, k) / t).toFixed(1);
+    return `<div class="course-card taped"><h3>${name}</h3>
+      <p class="big">${count(r, "taught")} <small>of ${t} taught so far</small></p>
+      <div class="stack" aria-hidden="true">${Object.keys(STATUS).map((k) => `<span class="c-${k}" style="width:${w(k)}%"></span>`).join("")}</div>
+      <div class="keyrow">${Object.keys(STATUS).map((k) => `<span><i class="c-${k}"></i>${count(r, k)} ${STATUS[k].toLowerCase()}</span>`).join("")}</div></div>`;
+  }).join("");
+
+  const match = (r) => (ui.grade === "all" || r.grade === ui.grade) && (ui.status === "all" || r.status === ui.status)
+    && (!ui.q || ui.q.split(/\s+/).every((t) => [r.code, r.desc, r.domain, r.note, ...r.lessons.map((l) => l.title)].join(" ").toLowerCase().includes(t)));
+  const shown = rows.filter(match);
+  let list = "", first = true;
+  for (const [g, name] of Object.entries(GRADES)) {
+    const rs = shown.filter((r) => r.grade === g);
+    if (!rs.length) continue;
+    list += `<div class="course-h${first ? " first" : ""}"><h2>${name}</h2></div>`; first = false;
+    let dom = "";
+    for (const r of rs) {
+      if (r.domain !== dom) { dom = r.domain; list += `<p class="dom">${esc(dom)}</p>`; }
+      const notes = (r.plan === "check" || r.status === "missing" || r.status === "nosheet") && r.note ? `<p>${esc(r.note)}</p>` : "";
+      const add = r.status === "missing" || r.status === "nosheet" ? (r.add ? `<p><strong>Where to add it:</strong> <span class="add">${esc(r.add)}</span></p>` : "") : "";
+      const chips = r.lessons.length ? `<div class="lchips">${r.lessons.map(chip).join("")}</div>` : "";
+      list += `<article class="srow ${r.status}"><span class="code">${esc(r.code)}</span><p class="desc">${esc(r.desc)}</p>
+        <span class="pill ${r.status}">${STATUS[r.status]}${r.plan === "check" ? " · check" : ""}</span>
+        ${notes || add || chips ? `<div class="more">${chips}${notes}${add}</div>` : ""}</article>`;
+    }
+  }
+
+  const q = document.getElementById("q"), hadFocus = document.activeElement === q, caret = q ? q.selectionStart : null;
+  app.innerHTML = `
+    <div class="st-stats">${stats}</div>
+    <div class="courses">${courses}</div>
+    <div class="st-bar">
+      <div class="seg" role="tablist" aria-label="Course">${[["all", "All courses"], ...Object.entries(GRADES)].map(([k, n]) => `<button class="tab" role="tab" data-grade="${k}" aria-selected="${ui.grade === k}">${n}</button>`).join("")}</div>
+      <input id="q" type="search" placeholder="Search a code, topic or lesson…" aria-label="Search standards" value="${esc(ui.q)}">
+      <span id="count">${shown.length} standard${shown.length === 1 ? "" : "s"}${ui.status !== "all" ? ` · ${STATUS[ui.status].toLowerCase()}` : ""}</span>
+      ${ui.status !== "all" ? `<button class="btn ghost" type="button" id="clearStatus">Show every status</button>` : ""}
+    </div>
+    ${list || `<p class="empty">No standards match these filters.</p>`}
+    ${untagged.length ? `<section class="card untagged"><h3>Lessons without standards yet</h3>
+      <p class="small muted" style="margin:4px 0 0">These lessons are in a worksheet book but don’t have standards yet, so they don’t count toward any. Tag them with the <strong>Standards</strong> button in that book’s teacher panel.</p>
+      <ul>${untagged.map((u) => `<li>${esc(u.book)} · <code>${esc(u.l.id)}</code> ${esc(u.l.title)}</li>`).join("")}</ul></section>` : ""}`;
+
+  app.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => { ui.status = ui.status === b.dataset.status ? "all" : b.dataset.status; render(); }));
+  app.querySelectorAll("[data-grade]").forEach((b) => b.addEventListener("click", () => { ui.grade = b.dataset.grade; render(); }));
+  document.getElementById("clearStatus")?.addEventListener("click", () => { ui.status = "all"; render(); });
+  const nq = document.getElementById("q");
+  nq.addEventListener("input", () => { ui.q = nq.value.trim().toLowerCase(); render(); });
+  if (hadFocus) { nq.focus(); if (caret != null) nq.setSelectionRange(caret, caret); }
+  render.rows = rows;
+}
+
+document.getElementById("printBtn").addEventListener("click", () => window.print());
+document.getElementById("csvBtn").addEventListener("click", () => {
+  const rows = render.rows; if (!rows) return;
+  const out = [["Course", "Domain", "Standard", "Description", "Status", "Lessons open (taught)", "Lessons not open yet", "Note", "Where to add it"]];
+  const name = (l) => `${l.book} U${l.unit}-${String(l.num).padStart(2, "0")} ${l.title}${l.open && L.validDate(l.assigned) ? ` (${l.assigned})` : ""}`;
+  for (const r of rows) out.push([GRADES[r.grade], r.domain, r.code, r.desc, STATUS[r.status] + (r.plan === "check" ? " (check)" : ""),
+    r.lessons.filter((l) => l.open).map(name).join("; "), r.lessons.filter((l) => !l.open).map(name).join("; "), r.note, r.status === "taught" || r.status === "coming" ? "" : r.add]);
+  const blob = new Blob(["\ufeff" + L.toCSV(out)], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `Standards tracker ${L.todayISO()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+</script>
+</body>
+</html>

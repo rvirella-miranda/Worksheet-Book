@@ -14,6 +14,7 @@
   <div class="row" style="margin-bottom:6px">
     <h1>Teacher panel</h1>
     <span class="spacer"></span>
+    <a class="btn" href="standards.html">Standards tracker</a>
     <span id="who" class="muted small"></span>
     <button class="btn" id="signBtn" type="button" hidden>Sign out</button>
   </div>
@@ -33,6 +34,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { firebaseConfig, DEFAULT_BOOK_ID, DEFAULT_BOOK_TITLE, TEACHER_EMAILS } from "./config.js";
 import * as L from "./lib.js";
+import { STANDARDS, GRADES, BOOK_GRADES, SEARCH_WORDS, tagsFor } from "./standards.js";
+
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -70,7 +73,8 @@ let editing = null;
 let linkEdit = null;        // { lessonId, rows: [{url, title}], error }
 let roster = {};            // studentId -> {name, period}
 let rosterUnsub = null;
-let rosterMsg = "";        // { lessonId, draft, loading, error }
+let rosterMsg = "";
+let stdEdit = null;         // { lessonId, sel: Set of codes, q, grade, error }        // { lessonId, draft, loading, error }
 
 document.getElementById("bookLine").textContent = `Book id: ${BOOK_ID}`;
 
@@ -78,6 +82,13 @@ function toast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.hidden = true), 3200);
+}
+
+// The standards a lesson teaches (from standards.js), shown beside its title.
+function stdTags(lessonId) {
+  const codes = tagsFor(BOOK_ID, lessonId, book && book.lessons && book.lessons[lessonId]);
+  if (!codes) return `<span class="std-tags"><span class="std-tag none" title="Add this lesson to standards.js">No standards tagged</span></span>`;
+  return codes.length ? `<span class="std-tags">${codes.map((c) => `<span class="std-tag">${esc(c)}</span>`).join("")}</span>` : "";
 }
 
 function studentLink(sheetId) {
@@ -140,11 +151,12 @@ function render() {
     const lessons = g.lessons.map((l) => `
       <div class="t-lesson">
         <span class="num" aria-hidden="true" style="font-weight:600;color:var(--ink-soft)">${l.num}</span>
-        <div class="row"><strong style="font-weight:500">${esc(l.title)}</strong>
+        <div class="row"><strong style="font-weight:500">${esc(l.title)}</strong>${stdTags(l.id)}
           <label class="assigned-edit small muted">Assigned
             <input type="date" data-assigned="${esc(l.id)}" value="${L.validDate(l.assigned) ? l.assigned : ""}" aria-label="Assigned date for lesson ${l.num}">
             ${L.validDate(l.assigned) ? "" : `<span class="hint">set automatically when you open a worksheet</span>`}
           </label><span class="spacer"></span>
+          <button class="btn small" data-stds="${esc(l.id)}" type="button">${stdEdit && stdEdit.lessonId === l.id ? "Close standards" : "Standards"}</button>
           <button class="btn small" data-links="${esc(l.id)}" type="button">${linkEdit && linkEdit.lessonId === l.id ? "Close videos" : `Videos${L.safeLinks(l).length ? ` (${L.safeLinks(l).length})` : ""}`}</button>
           <button class="btn ghost small" data-del="${esc(l.id)}" type="button">Delete lesson</button></div>
         <div class="sheets">
@@ -166,6 +178,7 @@ function render() {
             <span class="t-sheet"><button class="btn ghost small" data-edit="${esc(l.id)}" type="button">${editing && editing.lessonId === l.id ? "Close editor" : "+ Create exit ticket"}</button></span>`}
         </div>
         ${editing && editing.lessonId === l.id ? `<div class="res editor" id="ed-${esc(l.id)}" style="grid-column:1/-1">${editorHTML(l)}</div>` : ""}
+        ${stdEdit && stdEdit.lessonId === l.id ? `<div class="res editor std-pick" id="sd-${esc(l.id)}" style="grid-column:1/-1"></div>` : ""}
         ${linkEdit && linkEdit.lessonId === l.id ? `<div class="res editor" id="lk-${esc(l.id)}" style="grid-column:1/-1">${linksHTML(l)}</div>` : ""}
         ${openResults.has(l.id) ? `<div class="res" id="res-${esc(l.id)}" style="grid-column:1/-1">${resultsHTML(l)}</div>` : ""}
       </div>`).join("");
@@ -804,6 +817,74 @@ async function saveLinks() {
   } catch (e) { linkEdit.error = `Didn\u2019t save (${e.code || e.message})`; render(); }
 }
 
+// ---------- Standards picker ----------
+// Tick the standards a lesson teaches. Saved on the lesson as "standards"; the
+// Standards Tracker (standards.html) uses them to show what's been taught.
+function openStds(lessonId) {
+  if (stdEdit && stdEdit.lessonId === lessonId) { stdEdit = null; render(); return; }
+  const cur = tagsFor(BOOK_ID, lessonId, book.lessons[lessonId]) || [];
+  stdEdit = { lessonId, sel: new Set(cur), q: "", grade: "mine", error: "" };
+  render();
+  document.querySelector(`#sd-${CSS.escape(lessonId)} input[data-sd-q]`)?.focus();
+}
+function drawStds() {
+  if (!stdEdit) return;
+  const box = document.getElementById(`sd-${CSS.escape(stdEdit.lessonId)}`);
+  if (!box) return;
+  const e = stdEdit, lesson = book.lessons[e.lessonId] || {};
+  const mine = BOOK_GRADES[BOOK_ID] || Object.keys(GRADES);
+  const words = e.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = STANDARDS.filter((s) => (e.grade === "all" || (e.grade === "mine" ? mine.includes(s.grade) : s.grade === e.grade))
+    && words.every((w) => `${s.code} ${s.desc} ${s.domain} ${SEARCH_WORDS[s.code] || ""}`.toLowerCase().includes(w)));
+  let dom = "", rows = "";
+  for (const s of list) {
+    const head = `${GRADES[s.grade]} \u00b7 ${s.domain}`;
+    if (head !== dom) { dom = head; rows += `<div class="sd-dom">${esc(head)}</div>`; }
+    rows += `<label class="sd-row${e.sel.has(s.code) ? " on" : ""}"><input type="checkbox" data-sd-code="${esc(s.code)}" ${e.sel.has(s.code) ? "checked" : ""}>
+      <span class="sd-code">${esc(s.code)}</span><span>${esc(s.desc)}</span></label>`;
+  }
+  const picked = [...e.sel];
+  const saved = Array.isArray(lesson.standards);
+  const scroll = box.querySelector(".sd-list")?.scrollTop || 0;
+  box.innerHTML = `
+    <div class="eyebrow plum">Standards \u00b7 Lesson ${lesson.num}: ${esc(lesson.title)}</div>
+    <div class="sd-picked">${picked.length ? picked.map((c) => `<button type="button" class="std-tag sd-x" data-sd-drop="${esc(c)}" title="Remove ${esc(c)}">${esc(c)} \u00d7</button>`).join("") : `<span class="small muted">No standards picked. Tick the ones this lesson teaches.</span>`}</div>
+    <div class="row">
+      <input type="text" data-sd-q value="${esc(e.q)}" placeholder="Search: slope, 8.EE, quadratic\u2026" aria-label="Search standards" style="flex:1 1 220px">
+      <span class="seg sd-seg" role="group" aria-label="Course">${[["mine", "This course"], ...Object.entries(GRADES), ["all", "All"]].map(([k, n]) => `<button type="button" data-sd-grade="${k}" aria-selected="${e.grade === k}">${n}</button>`).join("")}</span>
+    </div>
+    <div class="sd-list">${rows || `<p class="small muted">No standards match that search.</p>`}</div>
+    <p class="et-error" ${e.error ? "" : "hidden"}>${esc(e.error)}</p>
+    <div class="row">
+      <button class="btn primary" data-sd-save type="button">Save standards</button>
+      <button class="btn ghost" data-stds="${esc(e.lessonId)}" type="button">Cancel</button>
+      <span class="spacer"></span>
+      ${saved ? `<button class="btn ghost small" data-sd-reset type="button" title="Go back to the tags this lesson started with">Use original tags</button>` : ""}
+    </div>`;
+  box.querySelector(".sd-list").scrollTop = scroll;
+  const q = box.querySelector("[data-sd-q]");
+  q.addEventListener("input", () => { e.q = q.value; const pos = q.selectionStart; drawStds(); const n = box.querySelector("[data-sd-q]"); n.focus(); n.setSelectionRange(pos, pos); });
+  box.querySelectorAll("[data-sd-grade]").forEach((b) => b.addEventListener("click", () => { e.grade = b.dataset.sdGrade; drawStds(); }));
+  box.querySelectorAll("[data-sd-code]").forEach((cb) => cb.addEventListener("change", () => {
+    if (cb.checked) e.sel.add(cb.dataset.sdCode); else e.sel.delete(cb.dataset.sdCode);
+    e.error = ""; drawStds();
+    box.querySelector(`[data-sd-code="${CSS.escape(cb.dataset.sdCode)}"]`)?.focus({ preventScroll: true });
+  }));
+  box.querySelectorAll("[data-sd-drop]").forEach((b) => b.addEventListener("click", () => { e.sel.delete(b.dataset.sdDrop); drawStds(); }));
+  box.querySelector("[data-stds]").addEventListener("click", () => openStds(e.lessonId));
+  box.querySelector("[data-sd-save]").addEventListener("click", async () => {
+    const order = new Map(STANDARDS.map((s, i) => [s.code, i]));
+    const codes = [...e.sel].sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999));
+    const ok = await saveFields([[new FieldPath("lessons", e.lessonId, "standards"), codes]],
+      codes.length ? `${codes.length} standard${codes.length === 1 ? "" : "s"} saved` : "Saved with no standards");
+    if (ok) { stdEdit = null; render(); } else { e.error = "Didn\u2019t save. Check your connection and try again."; drawStds(); }
+  });
+  box.querySelector("[data-sd-reset]")?.addEventListener("click", async () => {
+    const ok = await saveFields([[new FieldPath("lessons", e.lessonId, "standards"), deleteField()]], "Back to the original tags");
+    if (ok) { stdEdit = null; render(); }
+  });
+}
+
 // ---------- Events ----------
 function wire() {
   main.querySelectorAll("[data-unit-toggle]").forEach((b) => b.addEventListener("click", () => {
@@ -861,8 +942,10 @@ function wire() {
   main.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => deleteLesson(b.dataset.del)));
   main.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openEditor(b.dataset.edit)));
   main.querySelectorAll("[data-links]").forEach((b) => b.addEventListener("click", () => openLinks(b.dataset.links)));
+  main.querySelectorAll("[data-stds]").forEach((b) => b.addEventListener("click", () => openStds(b.dataset.stds)));
   wireLinks();
   wireEditor();
+  drawStds();
 
   const per = document.getElementById("periods");
   per.addEventListener("change", () => saveFields([[new FieldPath("periods"),
