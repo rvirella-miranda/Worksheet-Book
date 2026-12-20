@@ -504,4 +504,7 @@ td.ans-cell .thumb { max-height: 40px; vertical-align: middle; }
 .sd-row:hover { background: var(--seg); }
 .sd-row.on { background: var(--sky); color: var(--sky-ink); }
 .sd-row input { width: 18px; height: 18px; accent-color: var(--eyebrow-sage); }
-.sd-code { font-weight: 700; white-space: nowrap; }
+.sd-code { font-weight: 700; white-space: nowrap; align-self: start; }
+.sd-row input { align-self: start; margin-top: 2px; }
+.sd-text { display: block; margin-top: 2px; font-family: var(--serif); font-style: italic; font-size: 0.82rem; line-height: 1.4; color: var(--ink-soft); }
+.sd-row.on .sd-text { color: inherit; }

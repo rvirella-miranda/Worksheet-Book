@@ -835,13 +835,13 @@ function drawStds() {
   const mine = BOOK_GRADES[BOOK_ID] || Object.keys(GRADES);
   const words = e.q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = STANDARDS.filter((s) => (e.grade === "all" || (e.grade === "mine" ? mine.includes(s.grade) : s.grade === e.grade))
-    && words.every((w) => `${s.code} ${s.desc} ${s.domain} ${SEARCH_WORDS[s.code] || ""}`.toLowerCase().includes(w)));
+    && words.every((w) => `${s.code} ${s.desc} ${s.text} ${s.domain} ${SEARCH_WORDS[s.code] || ""}`.toLowerCase().includes(w)));
   let dom = "", rows = "";
   for (const s of list) {
     const head = `${GRADES[s.grade]} \u00b7 ${s.domain}`;
     if (head !== dom) { dom = head; rows += `<div class="sd-dom">${esc(head)}</div>`; }
     rows += `<label class="sd-row${e.sel.has(s.code) ? " on" : ""}"><input type="checkbox" data-sd-code="${esc(s.code)}" ${e.sel.has(s.code) ? "checked" : ""}>
-      <span class="sd-code">${esc(s.code)}</span><span>${esc(s.desc)}</span></label>`;
+      <span class="sd-code">${esc(s.code)}</span><span>${esc(s.desc)}<span class="sd-text">${esc(s.text)}</span></span></label>`;
   }
   const picked = [...e.sel];
   const saved = Array.isArray(lesson.standards);

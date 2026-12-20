@@ -45,6 +45,9 @@
 .srow.taught { --edge: var(--mint-t1); } .srow.coming { --edge: var(--sky-t1); } .srow.nosheet { --edge: var(--butter-t1); } .srow.missing { --edge: var(--pink-t1); border-color: var(--pink-t2); }
 .srow .code { font-weight: 700; white-space: nowrap; }
 .srow .desc { margin: 0; font-family: var(--serif); font-weight: 600; }
+.srow .official { grid-column: 2 / 4; margin: 2px 0 0; font-family: var(--serif); font-style: italic; font-size: 0.92rem; line-height: 1.5; color: var(--ink-soft); }
+.srow .idea { margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--sky); color: var(--ink); }
+.srow .idea strong { color: var(--sky-ink); }
 .pill { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; white-space: nowrap; border: 2px solid; }
 .pill.taught { background: var(--mint); color: var(--mint-ink); border-color: var(--mint-t1); }
 .pill.coming { background: var(--sky); color: var(--sky-ink); border-color: var(--sky-t1); }
@@ -60,7 +63,7 @@
 .empty { text-align: center; font-style: italic; color: var(--ink-soft); margin-top: 30px; }
 .untagged { margin-top: 40px; }
 .untagged ul { margin: 8px 0 0; padding-left: 1.2em; }
-@media (max-width: 640px) { .srow { grid-template-columns: minmax(0, 1fr) auto; } .srow .desc, .srow .more { grid-column: 1 / 3; } }
+@media (max-width: 640px) { .srow { grid-template-columns: minmax(0, 1fr) auto; } .srow .desc, .srow .more, .srow .official { grid-column: 1 / 3; } }
 @media (prefers-reduced-motion: reduce) { .st-stats .stat { transform: none !important; } }
 
 @media print {
@@ -73,6 +76,7 @@
   .courses { grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
   .course-h { break-before: page; margin-top: 0; } .course-h.first { break-before: auto; margin-top: 18px; }
   .srow { break-inside: avoid; padding: 5px 10px; margin-top: 4px; border-width: 1px; border-left-width: 5px; grid-template-columns: 76px minmax(0, 1fr) auto; }
+  .srow .official { font-size: 10px; line-height: 1.35; } .srow .idea { font-size: 9.5px; padding: 3px 8px; }
   .pill { font-size: 8px; padding: 1px 6px; border-width: 1px; } .srow .more { font-size: 10px; } .lchip { font-size: 9px; padding: 0 6px; }
 }
 </style>
@@ -92,7 +96,7 @@
   </header>
   <div id="app"><p class="muted" style="text-align:center;margin-top:30px">Loading both worksheet books…</p></div>
   <footer class="page-foot">A lesson counts as taught once any of its worksheets or its exit ticket is open for students.
-    Standards are the Illinois Learning Standards for Mathematics (Common Core). Tag a lesson with its <strong>Standards</strong> button in the teacher panel.</footer>
+    Standards and their official wording are the Illinois Learning Standards for Mathematics (Common Core State Standards, © 2010 NGA Center and CCSSO). Teaching ideas are suggestions. Tag a lesson with its <strong>Standards</strong> button in the teacher panel.</footer>
 </div>
 
 <script type="module">
@@ -169,7 +173,7 @@ function render() {
   }).join("");
 
   const match = (r) => (ui.grade === "all" || r.grade === ui.grade) && (ui.status === "all" || r.status === ui.status)
-    && (!ui.q || ui.q.split(/\s+/).every((t) => [r.code, r.desc, r.domain, r.note, ...r.lessons.map((l) => l.title)].join(" ").toLowerCase().includes(t)));
+    && (!ui.q || ui.q.split(/\s+/).every((t) => [r.code, r.desc, r.text, r.domain, r.note, ...r.lessons.map((l) => l.title)].join(" ").toLowerCase().includes(t)));
   const shown = rows.filter(match);
   let list = "", first = true;
   for (const [g, name] of Object.entries(GRADES)) {
@@ -181,10 +185,12 @@ function render() {
       if (r.domain !== dom) { dom = r.domain; list += `<p class="dom">${esc(dom)}</p>`; }
       const notes = (r.plan === "check" || r.status === "missing" || r.status === "nosheet") && r.note ? `<p>${esc(r.note)}</p>` : "";
       const add = r.status === "missing" || r.status === "nosheet" ? (r.add ? `<p><strong>Where to add it:</strong> <span class="add">${esc(r.add)}</span></p>` : "") : "";
+      const idea = r.idea && r.status !== "taught" && r.status !== "coming" || (r.idea && r.plan === "check") ? `<p class="idea"><strong>Teaching idea:</strong> ${esc(r.idea)}</p>` : "";
       const chips = r.lessons.length ? `<div class="lchips">${r.lessons.map(chip).join("")}</div>` : "";
       list += `<article class="srow ${r.status}"><span class="code">${esc(r.code)}</span><p class="desc">${esc(r.desc)}</p>
         <span class="pill ${r.status}">${STATUS[r.status]}${r.plan === "check" ? " · check" : ""}</span>
-        ${notes || add || chips ? `<div class="more">${chips}${notes}${add}</div>` : ""}</article>`;
+        ${r.text ? `<p class="official">${esc(r.text)}</p>` : ""}
+        ${notes || add || chips || idea ? `<div class="more">${chips}${notes}${add}${idea}</div>` : ""}</article>`;
     }
   }
 
@@ -215,9 +221,9 @@ function render() {
 document.getElementById("printBtn").addEventListener("click", () => window.print());
 document.getElementById("csvBtn").addEventListener("click", () => {
   const rows = render.rows; if (!rows) return;
-  const out = [["Course", "Domain", "Standard", "Description", "Status", "Lessons open (taught)", "Lessons not open yet", "Note", "Where to add it"]];
+  const out = [["Course", "Domain", "Standard", "Description", "Official wording", "Teaching idea", "Status", "Lessons open (taught)", "Lessons not open yet", "Note", "Where to add it"]];
   const name = (l) => `${l.book} U${l.unit}-${String(l.num).padStart(2, "0")} ${l.title}${l.open && L.validDate(l.assigned) ? ` (${l.assigned})` : ""}`;
-  for (const r of rows) out.push([GRADES[r.grade], r.domain, r.code, r.desc, STATUS[r.status] + (r.plan === "check" ? " (check)" : ""),
+  for (const r of rows) out.push([GRADES[r.grade], r.domain, r.code, r.desc, r.text, r.idea, STATUS[r.status] + (r.plan === "check" ? " (check)" : ""),
     r.lessons.filter((l) => l.open).map(name).join("; "), r.lessons.filter((l) => !l.open).map(name).join("; "), r.note, r.status === "taught" || r.status === "coming" ? "" : r.add]);
   const blob = new Blob(["\ufeff" + L.toCSV(out)], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
