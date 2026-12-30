@@ -303,6 +303,15 @@ function layout() {
         if (it.t === "L" && !taughtLesson(bookId, it.id)) { info.left++; if (!info.next) info.next = { it, d: days[lastIdx] }; }
         continue;
       }
+      // Placed on a past date by hand (something that already happened): it stays on that day.
+      if (!done && it.pin && !it.autoPin && it.pin < today) {
+        const pi = days.findIndex((d) => d >= it.pin);
+        if (pi >= 0 && pi < firstFuture) {
+          const n = Math.max(1, Math.min(10, it.days | 0 || 1));
+          for (let k = 0; k < n && pi + k < firstFuture; k++) put(days[pi + k], { it, n: k + 1, of: n });
+          continue;
+        }
+      }
       if (!done && cur < firstFuture) cur = firstFuture;  // still ahead: starts no earlier than today
       if (it.pin && !it.autoPin && !done) {
         let pi = days.findIndex((d) => d >= it.pin);
