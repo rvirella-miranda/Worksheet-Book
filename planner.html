@@ -339,6 +339,12 @@ addEventListener("keydown", (e) => {
 });
 
 const indexOf = (bookId, id) => plans[bookId].findIndex((i) => i.id === id);
+// Something placed right before a pinned item takes over its fixed date, and the pinned item follows it.
+function takePin(newItem, oldItem) {
+  if (!oldItem || !oldItem.pin || newItem === oldItem) return;
+  newItem.pin = oldItem.pin; if (oldItem.autoPin) newItem.autoPin = true;
+  delete oldItem.pin; delete oldItem.autoPin;
+}
 function move(bookId, id, toIndex) {
   const items = plans[bookId]; const from = indexOf(bookId, id); if (from < 0) return;
   const [it] = items.splice(from, 1);
@@ -493,7 +499,8 @@ function dropAt(bookId, id, date) {
   change(() => {
     const it = plans[bookId][indexOf(bookId, id)];
     move(bookId, id, to);
-    if (slot.occupied) { delete it.pin; delete it.autoPin; } else { it.pin = date; delete it.autoPin; }
+    if (slot.occupied) { delete it.pin; delete it.autoPin; if (to === slot.index && slot.before) takePin(it, slot.before); }
+    else { it.pin = date; delete it.autoPin; }
     selected = `${bookId}:${id}`;
   }, slot.occupied ? "Moved" : `Moved to ${fmt(date)}`);
 }
@@ -599,10 +606,11 @@ function wireDrawer() {
       change(() => {
         for (const bookId of both ? ["prealgebra", "algebra1"] : [drawer.lane]) {
           const item = make();
-          if (drawer.beforeId && bookId === drawer.lane) { plans[bookId].splice(indexOf(bookId, drawer.beforeId), 0, item); continue; }
+          if (drawer.beforeId && bookId === drawer.lane) { const old = plans[bookId][indexOf(bookId, drawer.beforeId)]; plans[bookId].splice(indexOf(bookId, drawer.beforeId), 0, item); takePin(item, old); continue; }
           const slot = slotFor(bookId, drawer.at);
+          const old = slot.occupied ? plans[bookId][slot.index] : null;
           plans[bookId].splice(slot.index, 0, item);
-          if (!slot.occupied) item.pin = drawer.at;
+          if (!slot.occupied) item.pin = drawer.at; else if (old === slot.before) takePin(item, old);
         }
       }, `Added ${TYPES[drawer.type].toLowerCase()}`);
       closeDrawer();
