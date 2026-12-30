@@ -991,96 +991,6 @@ export const SEED = {
 "days": 1
 },
 {
-"t": "special",
-"id": "pae60",
-"title": "DAY 1",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae61",
-"title": "DAY 2",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae62",
-"title": "DAY 3",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae63",
-"title": "DAY 4",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae64",
-"title": "DAY 5",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae65",
-"title": "DAY 6",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae66",
-"title": "DAY 7",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae67",
-"title": "DAY 8",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae68",
-"title": "DAY 9",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae69",
-"title": "DAY 10",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae70",
-"title": "DAY 11",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae71",
-"title": "DAY 12",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae72",
-"title": "DAY 13",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae73",
-"title": "DAY 14",
-"days": 1
-},
-{
-"t": "special",
-"id": "pae74",
-"title": "DAY 15",
-"days": 1
-},
-{
 "t": "L",
 "id": "u13-10",
 "days": 1
@@ -1789,36 +1699,6 @@ export const SEED = {
 "days": 1
 },
 {
-"t": "special",
-"id": "a1e52",
-"title": "DAY 11",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e53",
-"title": "DAY 12",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e54",
-"title": "DAY 13",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e55",
-"title": "DAY 14",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e56",
-"title": "DAY 15",
-"days": 1
-},
-{
 "t": "L",
 "id": "u9-01",
 "days": 1
@@ -1877,36 +1757,6 @@ export const SEED = {
 "days": 1
 },
 {
-"t": "special",
-"id": "a1e60",
-"title": "DAY 11",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e61",
-"title": "DAY 12",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e62",
-"title": "DAY 13",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e63",
-"title": "DAY 14",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e64",
-"title": "DAY 15",
-"days": 1
-},
-{
 "t": "L",
 "id": "u10-01",
 "days": 1
@@ -1941,30 +1791,6 @@ export const SEED = {
 "t": "test",
 "id": "a1e66",
 "title": "Unit 10 Test",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e67",
-"title": "DAY 7",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e68",
-"title": "DAY 8",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e69",
-"title": "DAY 9",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e70",
-"title": "DAY 10",
 "days": 1
 },
 {
@@ -2047,18 +1873,6 @@ export const SEED = {
 "days": 1
 },
 {
-"t": "special",
-"id": "a1e75",
-"title": "DAY 14",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e76",
-"title": "DAY 15",
-"days": 1
-},
-{
 "t": "L",
 "id": "u12-01",
 "days": 1
@@ -2125,12 +1939,6 @@ export const SEED = {
 "t": "test",
 "id": "a1e80",
 "title": "Unit 12 Test",
-"days": 1
-},
-{
-"t": "special",
-"id": "a1e81",
-"title": "DAY 15",
 "days": 1
 }
 ]
