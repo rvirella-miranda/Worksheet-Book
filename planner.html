@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year Planner</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗓️</text></svg>">
+<link rel="stylesheet" href="styles.css">
+<style>
+[hidden] { display: none !important; }
+/* Year planner: both classes' worksheets, quizzes, tests and projects laid out over the school calendar. */
+.wrap.wide { max-width: 1240px; }
+.pl-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+  margin: 22px -18px 0; padding: 10px 18px; background: var(--paper); border-bottom: 2px dashed var(--grid-strong); }
+.pl-bar .btn { min-height: 40px; }
+.save { font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); min-width: 7em; text-align: center; }
+.save.bad { color: var(--danger); } .save.ok { color: var(--ok); }
+.banner { margin: 18px auto 0; max-width: 900px; padding: 12px 16px; border-radius: var(--radius); background: var(--butter); color: var(--butter-ink);
+  border: 2px solid var(--butter-t1); font-size: 0.95rem; }
+.banner .btn { margin: 6px 6px 0 0; }
+
+.sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 22px; margin-top: 26px; }
+.sum { --t1: var(--mint-t1); --t2: var(--mint-t2); background: var(--surface); border: 2px solid var(--outline); border-radius: var(--radius);
+  padding: 20px 18px 14px; box-shadow: 5px 5px 0 var(--lav-sh); }
+.sum.a1 { --t1: var(--sky-t1); --t2: var(--sky-t2); }
+.sum h3 { font-family: var(--font); font-weight: 700; font-size: 1.05rem; }
+.sum .big { font-family: var(--serif); font-weight: 600; font-size: 1.6rem; margin: 4px 0 2px; }
+.sum .big.over { color: var(--danger); } .sum .big.ok { color: var(--ok); }
+.sum p { margin: 3px 0 0; font-size: 0.88rem; color: var(--ink-soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 18px; font-size: 0.8rem; color: var(--ink-soft); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--outline); }
+
+.month { margin: 34px 0 6px; font-family: var(--display); font-weight: 400; color: var(--title); -webkit-text-stroke: 1.2px var(--title-edge); paint-order: stroke fill; font-size: 1.9rem; }
+.week { scroll-margin-top: 90px; display: grid; grid-template-columns: 5.4rem repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.wk-head { grid-column: 1; display: grid; grid-template-rows: 1.6rem 1fr 1fr; gap: 4px; font-size: 0.75rem; font-weight: 700; color: var(--ink-soft); }
+.wk-head .lane-l { display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; text-align: right; line-height: 1.15; }
+.wk-head .lane-l.pa { color: var(--mint-ink); } .wk-head .lane-l.a1 { color: var(--sky-ink); }
+.day { display: grid; grid-template-rows: 1.6rem 1fr 1fr; gap: 4px; min-width: 0; }
+.day .dh { display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; font-weight: 600; color: var(--ink-soft); padding: 0 4px; border-radius: 8px; }
+.day.today .dh { background: var(--pill); color: var(--pill-ink); }
+.day.past { opacity: 0.72; }
+.day.off { grid-template-rows: 1.6rem 1fr; }
+.offbox { display: grid; place-items: center; text-align: center; padding: 8px; border-radius: 10px; border: 2px dashed var(--grid-strong);
+  background: repeating-linear-gradient(135deg, var(--locked-fill) 0 8px, transparent 8px 14px); font-family: var(--serif); font-style: italic; font-size: 0.86rem; color: var(--ink-soft); min-height: 7rem; }
+.lane { position: relative; min-height: 3.6rem; border-radius: 10px; display: flex; }
+.lane.drop { outline: 3px dashed var(--eyebrow-plum); outline-offset: 1px; }
+.lane .add { position: absolute; right: 3px; bottom: 3px; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--outline); background: var(--surface);
+  color: var(--ink); font-weight: 700; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s; z-index: 2; }
+.lane:hover .add, .lane .add:focus-visible { opacity: 1; }
+.lane.empty { border: 1.5px dashed var(--grid-strong); }
+.lane.empty .add { opacity: 0.7; }
+.chip { --bg: var(--surface); --bd: var(--outline); --ink2: var(--ink-soft); flex: 1; min-width: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--bg); border: 2px solid var(--bd); border-radius: 10px; padding: 5px 7px 6px; display: flex; flex-direction: column; gap: 1px; }
+.chip:hover { filter: brightness(0.97); }
+.chip .k { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); display: flex; gap: 6px; justify-content: space-between; }
+.chip .t { font-size: 0.82rem; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.chip .s { font-size: 0.64rem; color: var(--ink2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chip.L.pa { --bd: var(--mint-t1); } .chip.L.a1 { --bd: var(--sky-t1); }
+.chip.taught { --bg: var(--mint); } .chip.L.a1.taught { --bg: var(--sky); }
+.chip.quiz { --bg: var(--butter); --bd: var(--butter-t1); --ink2: var(--butter-ink); }
+.chip.test { --bg: var(--pink); --bd: var(--pink-t1); --ink2: var(--pink-ink); }
+.chip.review { --bg: var(--lav); --bd: var(--lav-t1); --ink2: var(--lav-ink); }
+.chip.project { --bg: var(--sky); --bd: var(--sky-ink); --ink2: var(--sky-ink); border-style: double; border-width: 3px; }
+.chip.special { --bg: var(--surface); --bd: var(--grid-strong); }
+.chip.extra { --bd: var(--outline); border-style: dashed; }
+.chip.noclass { --bg: var(--locked-fill); --bd: var(--grid-strong); color: var(--ink-soft); font-style: italic; }
+.chip.cont { opacity: 0.85; } .chip.cont .t { -webkit-line-clamp: 1; }
+.chip.late { box-shadow: inset 0 0 0 2px var(--danger); }
+.chip.sel { outline: 3px solid var(--eyebrow-plum); outline-offset: 1px; }
+.chip.dragging { opacity: 0.4; }
+.chip .pin { font-size: 0.7rem; }
+.after-end { margin-top: 30px; padding: 12px 16px; border: 2px dashed var(--danger); border-radius: var(--radius); background: var(--surface); }
+.after-end h3 { color: var(--danger); font-family: var(--font); font-size: 1rem; }
+
+/* side drawer */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%); z-index: 40; background: var(--surface); border-left: 2px solid var(--outline);
+  box-shadow: -8px 0 0 var(--lav-sh); padding: 18px 18px 30px; overflow-y: auto; }
+.drawer h2 { font-size: 1.6rem; margin: 4px 0 8px; }
+.drawer .x { position: absolute; top: 10px; right: 10px; }
+.drawer section { border-top: 2px dashed var(--grid); padding-top: 12px; margin-top: 14px; }
+.drawer label.f { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); margin-top: 10px; }
+.drawer input[type=text], .drawer input[type=date], .drawer select { font-size: 1rem; padding: 8px 10px; border: 2px solid var(--grid-strong); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); }
+.drawer .row { gap: 8px; }
+.seg2 { display: inline-flex; border: 2px solid var(--outline); border-radius: 999px; overflow: hidden; }
+.seg2 button { font: inherit; font-size: 0.88rem; font-weight: 600; border: 0; background: var(--surface); color: var(--ink); padding: 7px 14px; cursor: pointer; min-height: 40px; }
+.seg2 button + button { border-left: 2px solid var(--outline); }
+.seg2 button[aria-pressed=true] { background: var(--pill); color: var(--pill-ink); }
+.typegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.typegrid button { font: inherit; font-size: 0.86rem; font-weight: 600; padding: 9px 8px; border-radius: 10px; cursor: pointer; border: 2px solid var(--outline); background: var(--surface); color: var(--ink); min-height: 44px; }
+.typegrid button[aria-pressed=true] { background: var(--pill); color: var(--pill-ink); }
+.stdlist { margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.stdlist li { margin: 6px 0; } .stdlist b { color: var(--sky-ink); }
+.offlist { list-style: none; margin: 8px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.offlist li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--grid); font-size: 0.9rem; }
+.offlist li span { flex: 1; }
+.lanekey { display: none; justify-content: space-around; margin: 16px 0 0 4.2rem; font-size: 0.8rem; font-weight: 700; }
+.lanekey .pa { color: var(--mint-ink); } .lanekey .a1 { color: var(--sky-ink); }
+.skipped { margin-top: 30px; }
+.skipped ul { margin: 8px 0 0; padding-left: 1.2em; }
+.skipped li { margin: 4px 0; }
+.scrim { position: fixed; inset: 0; z-index: 39; background: rgba(40, 30, 50, 0.25); }
+.muted-note { font-size: 0.82rem; color: var(--ink-soft); margin: 6px 0 0; }
+
+@media (max-width: 760px) {
+  .pl-bar { position: static; }
+  .lanekey { display: flex !important; }
+  .week { grid-template-columns: minmax(0, 1fr); }
+  .wk-head { display: none; }
+  .day, .day.off { grid-template-rows: auto; grid-template-columns: 4.2rem minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .day.off { grid-template-columns: 4.2rem minmax(0, 1fr); }
+  .day .dh { flex-direction: column; justify-content: center; }
+  .offbox { min-height: 2.6rem; }
+  .lane .add { opacity: 0.7; }
+}
+@media print {
+  @page { size: letter landscape; margin: 0.35in; }
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pl-bar, .banner, .lane .add, .page-foot, .drawer, .scrim, .hero .tagline { display: none !important; }
+  .wrap { max-width: none; padding: 0; }
+  .sum { box-shadow: none; } .taped::before { display: none; }
+  .month { font-size: 1.2rem; margin-top: 10px; break-after: avoid; }
+  .week { break-inside: avoid; gap: 3px; } .day.past { opacity: 1; }
+  .chip { padding: 2px 4px; border-width: 1px; } .chip .t { font-size: 8px; -webkit-line-clamp: 2; } .chip .k, .chip .s { font-size: 6.5px; }
+  .offbox { min-height: 4rem; font-size: 8px; } .lane { min-height: 2.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .lane .add { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap wide">
+  <header class="hero">
+    <div class="eyebrow">Mrs. Miranda’s Class</div>
+    <h1>Year Planner</h1>
+    <p class="tagline">Every worksheet in order across the school year, with your quizzes, tests, reviews and projects in between. Change one thing and everything after it moves.</p>
+  </header>
+  <div class="pl-bar" id="bar">
+    <button class="btn" id="undoBtn" type="button" disabled>↶ Undo</button>
+    <button class="btn" id="redoBtn" type="button" disabled>↷ Redo</button>
+    <button class="btn" id="todayBtn" type="button">Jump to this week</button>
+    <button class="btn" id="calBtn" type="button">School calendar</button>
+    <button class="btn" id="printBtn" type="button">Print</button>
+    <a class="btn ghost" href="teacher.html">Teacher panel</a>
+    <a class="btn ghost" href="standards.html">Standards tracker</a>
+    <span class="save" id="save" aria-live="polite"></span>
+    <button class="btn primary" id="signBtn" type="button" hidden>Sign in to edit</button>
+  </div>
+  <div id="banner"></div>
+  <div id="app"><p class="muted" style="text-align:center;margin-top:30px">Loading your worksheet books…</p></div>
+  <footer class="page-foot">Worksheets come from your two worksheet books; a lesson shows as taught (shaded, with ✓) once any of its worksheets or its exit ticket is open for students.
+    Your plan saves to your Firebase books, so it’s the same on every computer and phone. Drag an item to another day, or click it to change it.</footer>
+</div>
+<div id="drawerHost"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, onSnapshot, updateDoc, FieldPath } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { firebaseConfig, TEACHER_EMAILS } from "./config.js";
+import * as L from "./lib.js";
+import { STANDARDS, tagsFor } from "./standards.js";
+import { SEED } from "./planner-seed.js";
+
+const fb = initializeApp(firebaseConfig);
+const db = getFirestore(fb);
+const auth = getAuth(fb);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LANES = [["prealgebra", "pa", "Pre-Algebra"], ["algebra1", "a1", "Algebra 1"]];
+const TYPES = {
+  L: "Worksheet", quiz: "Quiz", test: "Test", review: "Review", project: "Project",
+  special: "Special day", extra: "Lesson (no worksheet)", noclass: "No class",
+};
+const ADD_TYPES = ["quiz", "test", "review", "project", "special", "extra", "noclass"];
+const STD = new Map(STANDARDS.map((s) => [s.code, s]));
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// ---------- dates (local calendar dates as "YYYY-MM-DD") ----------
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const iso = (d) => L.todayISO(d);
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const fmt = (s, opts = { month: "short", day: "numeric" }) => parse(s).toLocaleDateString("en-US", opts);
+const today = L.todayISO();
+const isWeekday = (s) => { const w = parse(s).getDay(); return w > 0 && w < 6; };
+const mondayOf = (s) => { const d = parse(s); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return iso(d); };
+
+// ---------- state ----------
+const books = {};               // bookId -> live book doc
+let calendar = null;            // { start, end, endConfirmed, off: {date: label} }
+let plans = null;               // { bookId: [items] }
+let savedFromCloud = false;     // plan came from Firebase (not the starting seed)
+let user = null, canEdit = false;
+let dirty = false, saveTimer = null, saving = false;
+const undo = [], redo = [];
+let drawer = null;              // { mode: 'item'|'add'|'calendar', lane, id, at }
+let selected = null;            // `${bookId}:${itemId}`
+let scrolledToday = false;
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const newId = () => "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+for (const [bookId] of LANES) {
+  onSnapshot(doc(db, "books", bookId), (snap) => {
+    books[bookId] = snap.exists() ? snap.data() : { lessons: {}, released: {} };
+    adoptCloud();
+    render();
+  }, (err) => {
+    console.error(err);
+    $("app").innerHTML = `<div class="notice taped"><h2>The books didn’t load</h2><p class="muted">Check your internet connection, then reload the page.</p></div>`;
+  });
+}
+
+onAuthStateChanged(auth, (u) => {
+  user = u;
+  canEdit = !!u && TEACHER_EMAILS.map((e) => e.toLowerCase()).includes((u.email || "").toLowerCase());
+  $("signBtn").hidden = canEdit;
+  $("signBtn").textContent = u && !canEdit ? "This account can’t edit" : "Sign in to edit";
+  setSave(canEdit ? (dirty ? "Not saved yet" : savedFromCloud ? "Saved" : "") : "View only", canEdit ? "" : "");
+  render();
+});
+$("signBtn").addEventListener("click", async () => {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { setSave(e.code === "auth/popup-blocked" ? "Allow pop-ups, then try again" : "Sign-in didn’t work", "bad"); }
+});
+
+// Use the saved plan from Firebase once both books are loaded (unless we have unsaved edits).
+function adoptCloud() {
+  if (!books.prealgebra || !books.algebra1 || dirty || saving) return;
+  const a = books.algebra1, p = books.prealgebra;
+  if (a.plan && Array.isArray(a.plan.items) && p.plan && Array.isArray(p.plan.items) && a.calendar) {
+    plans = { prealgebra: clone(p.plan.items), algebra1: clone(a.plan.items) };
+    calendar = clone(a.calendar);
+    savedFromCloud = true;
+  } else if (!plans) {
+    plans = clone(SEED.plans);
+    calendar = clone(SEED.calendar);
+    savedFromCloud = false;
+    lineUpWithToday(false);      // start each class at its first lesson not taught yet
+  }
+  for (const [bookId] of LANES) mergeNewLessons(bookId);
+}
+
+// Lessons added to a book after the plan was made go right after the lesson before them.
+function mergeNewLessons(bookId) {
+  const book = books[bookId]; if (!book) return;
+  const items = plans[bookId];
+  const have = new Set(items.filter((i) => i.t === "L").map((i) => i.id));
+  const all = L.groupLessons(book).flatMap((g) => g.lessons);
+  for (const l of all) {
+    if (have.has(l.id)) continue;
+    let at = -1;
+    items.forEach((it, i) => { if (it.t === "L") { const o = book.lessons[it.id]; if (o && (L.compareUnits(o.unit, l.unit) < 0 || (String(o.unit) === String(l.unit) && o.num < l.num))) at = i; } });
+    let j = at + 1;
+    while (j < items.length && items[j].t !== "L") j++;       // keep the quiz/test that followed the earlier lesson
+    if (at === -1) j = 0;
+    items.splice(j, 0, { t: "L", id: l.id, days: 1, isNew: true });
+    have.add(l.id);
+  }
+}
+
+// ---------- the calendar math ----------
+function schoolDays(extra = 0) {
+  const out = [];
+  let d = calendar.start;
+  const stop = addDays(calendar.end, extra);
+  while (d <= stop) { if (isWeekday(d) && !calendar.off[d]) out.push(d); d = addDays(d, 1); }
+  return out;
+}
+const lessonOf = (bookId, id) => books[bookId] && books[bookId].lessons && books[bookId].lessons[id];
+const taughtLesson = (bookId, id) => {
+  const book = books[bookId], l = lessonOf(bookId, id); if (!l) return false;
+  const entry = L.groupLessons({ ...book, lessons: { [id]: l } })[0]?.lessons[0];
+  return entry ? L.lessonOpen(book, entry) : false;
+};
+// Lay each class's items over the school days; returns {byDay: {date: {bookId: {item, n, of}}}, last, late}
+function layout() {
+  const days = schoolDays(400);
+  const end = calendar.end;
+  const res = { byDay: {}, info: {} };
+  for (const [bookId] of LANES) {
+    let cur = 0; const info = { last: null, lastLesson: null, conflicts: 0, late: 0, next: null, left: 0 };
+    for (const it of plans[bookId]) {
+      if (it.skip) continue;
+      if (it.t === "L" && !lessonOf(bookId, it.id)) continue;
+      if (it.pin) {
+        let pi = days.findIndex((d) => d >= it.pin);
+        if (pi < 0) pi = days.length - 1;
+        if (pi >= cur || it.autoPin) cur = pi; else info.conflicts++;
+      }
+      const n = Math.max(1, Math.min(10, it.days | 0 || 1));
+      for (let k = 0; k < n && cur < days.length; k++, cur++) {
+        const d = days[cur];
+        (res.byDay[d] ||= {})[bookId] = { it, n: k + 1, of: n };
+        if (d > end) info.late++;
+        info.last = d;
+        if (it.t === "L") info.lastLesson = d;
+      }
+      if (it.t === "L" && !taughtLesson(bookId, it.id)) { info.left++; if (!info.next) info.next = { it, d: info.last }; }
+    }
+    res.info[bookId] = info;
+  }
+  return res;
+}
+
+// ---------- editing ----------
+function change(fn, label) {
+  if (!canEdit) { setSave("Sign in to make changes", "bad"); return; }
+  undo.push(clone({ plans, calendar })); if (undo.length > 60) undo.shift();
+  redo.length = 0;
+  fn();
+  dirty = true; scheduleSave(); render();
+  if (label) setSave(label, "");
+}
+function scheduleSave() { clearTimeout(saveTimer); setSave("Saving…", ""); saveTimer = setTimeout(save, 900); }
+async function save() {
+  if (!canEdit) return;
+  saving = true;
+  try {
+    await updateDoc(doc(db, "books", "algebra1"), new FieldPath("plan"), { v: 1, items: plans.algebra1 }, new FieldPath("calendar"), calendar);
+    await updateDoc(doc(db, "books", "prealgebra"), new FieldPath("plan"), { v: 1, items: plans.prealgebra });
+    dirty = false; savedFromCloud = true; setSave("Saved", "ok");
+  } catch (e) {
+    console.error(e); setSave("Didn’t save. Try again", "bad");
+  } finally { saving = false; }
+}
+function setSave(t, cls) { const s = $("save"); s.textContent = t; s.className = "save " + (cls || ""); }
+function restore(stackFrom, stackTo) {
+  if (!canEdit || !stackFrom.length) return;
+  stackTo.push(clone({ plans, calendar }));
+  const s = stackFrom.pop(); plans = s.plans; calendar = s.calendar;
+  dirty = true; scheduleSave(); render();
+}
+$("undoBtn").addEventListener("click", () => restore(undo, redo));
+$("redoBtn").addEventListener("click", () => restore(redo, undo));
+addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.matches("input,textarea,select")) { e.preventDefault(); restore(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); }
+  if (e.key === "Escape" && drawer) closeDrawer();
+});
+
+const indexOf = (bookId, id) => plans[bookId].findIndex((i) => i.id === id);
+function move(bookId, id, toIndex) {
+  const items = plans[bookId]; const from = indexOf(bookId, id); if (from < 0) return;
+  const [it] = items.splice(from, 1);
+  if (toIndex > from) toIndex--;
+  items.splice(Math.max(0, Math.min(items.length, toIndex)), 0, it);
+}
+// Start each class at its first lesson that isn't open yet, on the first school day from today.
+function lineUpWithToday(recordUndo = true) {
+  const days = schoolDays(400);
+  const first = days.find((d) => d >= today) || days[days.length - 1];
+  const doIt = () => {
+    for (const [bookId] of LANES) {
+      const items = plans[bookId];
+      items.forEach((i) => { if (i.autoPin) { delete i.pin; delete i.autoPin; } });
+      const i = items.findIndex((it) => !it.skip && it.t === "L" && lessonOf(bookId, it.id) && !taughtLesson(bookId, it.id));
+      if (i > 0) { items[i].pin = first; items[i].autoPin = true; }
+    }
+  };
+  if (recordUndo) change(doIt, "Lined up with today"); else if (books.prealgebra && books.algebra1) doIt();
+}
+
+// ---------- rendering ----------
+function chipHTML(bookId, lane, cell, d, lateFrom) {
+  const { it, n, of } = cell;
+  const isL = it.t === "L";
+  const l = isL ? lessonOf(bookId, it.id) : null;
+  const taught = isL && taughtLesson(bookId, it.id);
+  const title = isL ? (l ? l.title : it.id) : (it.title || TYPES[it.t]);
+  const codes = isL ? (tagsFor(bookId, it.id, l) || []) : [];
+  const kind = isL ? `U${esc(l ? l.unit : "")}-${String(l ? l.num : "").padStart(2, "0")}` : TYPES[it.t] || "Item";
+  const cls = ["chip", it.t, lane, taught ? "taught" : "", n > 1 ? "cont" : "", d > calendar.end ? "late" : "", selected === `${bookId}:${it.id}` ? "sel" : ""].join(" ");
+  return `<button type="button" class="${cls}" draggable="${canEdit}" data-book="${bookId}" data-id="${esc(it.id)}"
+      title="${esc(`${TYPES[it.t]}: ${title}${of > 1 ? ` (day ${n} of ${of})` : ""}${it.pin ? ` · starts on ${fmt(it.pin)}` : ""}`)}">
+    <span class="k"><span>${kind}${of > 1 ? ` · ${n}/${of}` : ""}</span><span>${taught ? "✓" : ""}${it.pin && n === 1 ? ' <span class="pin" aria-label="Fixed date">📌</span>' : ""}</span></span>
+    <span class="t">${esc(title)}</span>
+    ${codes.length && n === 1 ? `<span class="s">${esc(codes.join(" · "))}</span>` : ""}
+  </button>`;
+}
+
+function render() {
+  if (!plans || !books.prealgebra || !books.algebra1) return;
+  $("undoBtn").disabled = !canEdit || !undo.length;
+  $("redoBtn").disabled = !canEdit || !redo.length;
+  const lay = layout();
+
+  // banner
+  const notes = [];
+  if (!savedFromCloud) notes.push(`This is a starting plan built from your pacing guides: every worksheet in order, with the quizzes, reviews, tests and special days from the guides in between. Each class starts at its first lesson that isn’t open yet on the first school day from today. ${canEdit ? "Your first change saves it to your books." : "Sign in to start editing."}`);
+  if (!calendar.endConfirmed) notes.push(`Your pacing guides have days off only through January. Add spring days off and check the last day of school (set to ${fmt(calendar.end, { month: "long", day: "numeric", year: "numeric" })} for now) in <strong>School calendar</strong>.`);
+  $("banner").innerHTML = notes.length ? `<div class="banner">${notes.map((n) => `<p style="margin:4px 0">${n}</p>`).join("")}
+    ${canEdit ? `<button class="btn" type="button" data-act="cal">Open school calendar</button><button class="btn" type="button" data-act="lineup">Line up with today</button>` : ""}</div>` : "";
+
+  // summaries
+  const left = schoolDays().filter((d) => d >= today).length;
+  const sums = LANES.map(([bookId, lane, name]) => {
+    const inf = lay.info[bookId];
+    const over = inf.late;
+    const spare = inf.last ? schoolDays().filter((d) => d > inf.last).length : 0;
+    const skipped = plans[bookId].filter((i) => i.skip).length;
+    return `<div class="sum taped ${lane}"><h3>${name}</h3>
+      <p class="big ${over ? "over" : "ok"}">${over ? `${over} day${over === 1 ? "" : "s"} past the last day` : `${spare} spare day${spare === 1 ? "" : "s"} at the end`}</p>
+      <p>Last item on ${inf.last ? fmt(inf.last, { weekday: "short", month: "short", day: "numeric" }) : "—"} · ${inf.left} worksheet lesson${inf.left === 1 ? "" : "s"} left · ${left} school days left</p>
+      ${inf.next ? `<p>Next up: <strong>${esc(lessonOf(bookId, inf.next.it.id)?.title || "")}</strong></p>` : ""}
+      ${inf.conflicts ? `<p style="color:var(--danger)">${inf.conflicts} fixed date${inf.conflicts === 1 ? "" : "s"} can’t be met because earlier items run past them (📌).</p>` : ""}
+      ${skipped ? `<p>${skipped} item${skipped === 1 ? "" : "s"} skipped this year (listed below)</p>` : ""}</div>`;
+  }).join("");
+
+  const legend = `<div class="legend">${[["L", "Worksheet"], ["taught", "Taught (open for students)"], ["quiz", "Quiz"], ["test", "Test"], ["review", "Review"], ["project", "Project"], ["special", "Special day"], ["noclass", "No class"]]
+    .map(([k, n]) => `<span><i class="chip ${k === "taught" ? "L pa taught" : k === "L" ? "L pa" : k}" style="padding:0;flex:none"></i>${n}</span>`).join("")}<span>📌 fixed date</span></div>`;
+
+  // weeks
+  const lastAny = Object.values(lay.info).reduce((m, i) => (i.last && i.last > m ? i.last : m), calendar.end);
+  let html = "", month = "";
+  for (let mon = mondayOf(calendar.start); mon <= lastAny; mon = addDays(mon, 7)) {
+    if (mon > calendar.end && !Object.keys(lay.byDay).some((d) => d >= mon && d < addDays(mon, 7))) continue;
+    const m = MONTHS[parse(addDays(mon, 4)).getMonth()];
+    if (m !== month) { month = m; html += `<h2 class="month">${m} ${parse(addDays(mon, 4)).getFullYear()}</h2>`; }
+    html += `<div class="week" data-week="${mon}"><div class="wk-head"><span></span><span class="lane-l pa">Pre-Algebra</span><span class="lane-l a1">Algebra 1</span></div>`;
+    for (let k = 0; k < 5; k++) {
+      const d = addDays(mon, k);
+      const off = calendar.off[d], before = d < calendar.start, after = d > calendar.end && !lay.byDay[d];
+      const cls = ["day", d === today ? "today" : "", d < today ? "past" : "", off || before || after ? "off" : ""].join(" ");
+      const dh = `<div class="dh"><span>${parse(d).toLocaleDateString("en-US", { weekday: "short" })}</span><span>${fmt(d)}</span></div>`;
+      if (off || before || after) { html += `<div class="${cls}">${dh}<div class="offbox">${esc(off || (before ? "Before school starts" : "After the last day"))}</div></div>`; continue; }
+      html += `<div class="${cls}" data-date="${d}">${dh}`;
+      for (const [bookId, lane, name] of LANES) {
+        const cell = lay.byDay[d] && lay.byDay[d][bookId];
+        html += `<div class="lane ${cell ? "" : "empty"}" data-lane="${bookId}" data-date="${d}" aria-label="${name}, ${fmt(d)}">
+          ${cell ? chipHTML(bookId, lane, cell, d) : ""}
+          ${canEdit ? `<button type="button" class="add" data-add="${bookId}" data-date="${d}" aria-label="Add something for ${name} on ${fmt(d)}" title="Add a quiz, test, project…">+</button>` : ""}</div>`;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+
+  const skippedHTML = LANES.map(([bookId, , name]) => {
+    const s = plans[bookId].filter((i) => i.skip);
+    if (!s.length) return "";
+    return `<div><h3>${name}</h3><ul>${s.map((it) => `<li>${esc(it.t === "L" ? `U${lessonOf(bookId, it.id)?.unit}-${String(lessonOf(bookId, it.id)?.num).padStart(2, "0")} ${lessonOf(bookId, it.id)?.title || it.id}` : it.title || TYPES[it.t])}
+      ${canEdit ? ` <button class="btn ghost small" type="button" data-unskip="${bookId}" data-id="${esc(it.id)}">Put back</button>` : ""}</li>`).join("")}</ul></div>`;
+  }).join("");
+
+  $("app").innerHTML = `<div class="sums">${sums}</div>${legend}<div class="lanekey"><span class="pa">Pre-Algebra</span><span class="a1">Algebra 1</span></div>${html}
+    ${skippedHTML ? `<section class="card skipped"><h3>Skipped this year</h3><p class="muted-note">These aren’t on the calendar. Put one back and it returns to its old spot.</p>${skippedHTML}</section>` : ""}`;
+  wire();
+  if (!scrolledToday) { scrolledToday = true; setTimeout(() => jumpToday(false), 50); }
+  if (drawer) drawDrawer(lay);
+}
+
+function wire() {
+  const app = $("app");
+  app.querySelectorAll(".chip[data-id]").forEach((c) => {
+    c.addEventListener("click", () => openDrawer({ mode: "item", lane: c.dataset.book, id: c.dataset.id }));
+    c.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", `${c.dataset.book}|${c.dataset.id}`); e.dataTransfer.effectAllowed = "move"; c.classList.add("dragging"); });
+    c.addEventListener("dragend", () => c.classList.remove("dragging"));
+  });
+  app.querySelectorAll(".lane").forEach((ln) => {
+    ln.addEventListener("dragover", (e) => { if (!canEdit) return; e.preventDefault(); ln.classList.add("drop"); });
+    ln.addEventListener("dragleave", () => ln.classList.remove("drop"));
+    ln.addEventListener("drop", (e) => {
+      e.preventDefault(); ln.classList.remove("drop");
+      const [bookId, id] = (e.dataTransfer.getData("text/plain") || "").split("|");
+      if (!bookId || bookId !== ln.dataset.lane) { setSave("Drop it in the same class’s row", "bad"); return; }
+      dropAt(bookId, id, ln.dataset.date);
+    });
+  });
+  app.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openDrawer({ mode: "add", lane: b.dataset.add, at: b.dataset.date, type: "quiz", title: "", days: 1 }); }));
+  app.querySelectorAll("[data-unskip]").forEach((b) => b.addEventListener("click", () => change(() => { const it = plans[b.dataset.unskip][indexOf(b.dataset.unskip, b.dataset.id)]; delete it.skip; }, "Put back")));
+  document.querySelectorAll("[data-act=cal]").forEach((b) => b.addEventListener("click", () => openDrawer({ mode: "calendar" })));
+  document.querySelectorAll("[data-act=lineup]").forEach((b) => b.addEventListener("click", () => lineUpWithToday(true)));
+}
+
+// Index in the class's list where something placed on `date` should go: before the item now on that day,
+// or before the first item that starts after it.
+function slotFor(bookId, date) {
+  const lay = layout(); const days = Object.keys(lay.byDay).sort();
+  const cell = lay.byDay[date] && lay.byDay[date][bookId];
+  if (cell) {
+    const i = indexOf(bookId, cell.it.id);
+    return { index: cell.n > 1 ? i + 1 : i, occupied: true, before: cell.it };
+  }
+  for (const d of days) if (d > date && lay.byDay[d][bookId]) return { index: indexOf(bookId, lay.byDay[d][bookId].it.id), occupied: false };
+  return { index: plans[bookId].length, occupied: false };
+}
+function dropAt(bookId, id, date) {
+  const slot = slotFor(bookId, date);
+  const from = indexOf(bookId, id);
+  if (slot.occupied && slot.before && slot.before.id === id) return;
+  // Moving later: go after the item on that day so this one lands on the day it was dropped.
+  const to = slot.occupied && from < slot.index ? slot.index + 1 : slot.index;
+  change(() => {
+    const it = plans[bookId][indexOf(bookId, id)];
+    move(bookId, id, to);
+    if (slot.occupied) { delete it.pin; delete it.autoPin; } else { it.pin = date; delete it.autoPin; }
+    selected = `${bookId}:${id}`;
+  }, slot.occupied ? "Moved" : `Moved to ${fmt(date)}`);
+}
+
+// ---------- drawer ----------
+function openDrawer(d) { drawer = d; if (d.mode === "item") selected = `${d.lane}:${d.id}`; render(); }
+function closeDrawer() { drawer = null; selected = null; $("drawerHost").innerHTML = ""; render(); }
+function laneName(bookId) { return LANES.find((x) => x[0] === bookId)[2]; }
+
+function drawDrawer(lay) {
+  const host = $("drawerHost");
+  let body = "";
+  if (drawer.mode === "item") {
+    const items = plans[drawer.lane]; const idx = indexOf(drawer.lane, drawer.id);
+    if (idx < 0) { closeDrawer(); return; }
+    const it = items[idx];
+    const isL = it.t === "L";
+    const l = isL ? lessonOf(drawer.lane, it.id) : null;
+    const start = Object.keys(lay.byDay).sort().find((d) => lay.byDay[d][drawer.lane]?.it === it);
+    const codes = isL ? (tagsFor(drawer.lane, it.id, l) || []) : [];
+    const taught = isL && taughtLesson(drawer.lane, it.id);
+    body = `<div class="eyebrow">${laneName(drawer.lane)} · ${TYPES[it.t]}</div>
+      <h2>${esc(isL ? l?.title : it.title || TYPES[it.t])}</h2>
+      <p class="muted-note">${isL ? `Unit ${esc(l?.unit)}, lesson ${l?.num} · ${taught ? "Taught (open for students)" : "Not open for students yet"}` : ""}
+        ${start ? `<br>${it.days > 1 ? "Starts" : "On"} ${fmt(start, { weekday: "long", month: "long", day: "numeric" })}${it.pin ? " (fixed date 📌)" : ""}` : ""}</p>
+      ${!isL ? `<label class="f">Name<input type="text" id="dTitle" value="${esc(it.title || "")}" maxlength="80"></label>
+        <div class="f" style="margin-top:10px"><span class="small muted" style="font-weight:600">Type</span><div class="typegrid" id="dType">${ADD_TYPES.map((t) => `<button type="button" data-t="${t}" aria-pressed="${it.t === t}">${TYPES[t]}</button>`).join("")}</div></div>` : ""}
+      <section><div class="row"><span class="small" style="font-weight:600;color:var(--ink-soft)">Days it takes</span>
+        <span class="seg2" id="dDays">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="${(it.days || 1) === n}">${n}</button>`).join("")}</span></div></section>
+      <section><div class="small" style="font-weight:600;color:var(--ink-soft)">Move</div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn" type="button" id="dUp">↑ One earlier</button><button class="btn" type="button" id="dDown">↓ One later</button></div>
+        <label class="f">Fix it to a date (everything after it follows)<input type="date" id="dPin" value="${esc(it.pin || "")}" min="${calendar.start}"></label>
+        ${it.pin ? `<button class="btn ghost small" type="button" id="dUnpin" style="margin-top:6px">Remove the fixed date</button>` : ""}
+        <p class="muted-note">Tip: on a computer you can also drag it to another day in the same class’s row.</p></section>
+      ${codes.length ? `<section><div class="small" style="font-weight:600;color:var(--ink-soft)">Standards</div><ul class="stdlist">${codes.map((c) => `<li><b>${esc(c)}</b> ${esc(STD.get(c)?.desc || "")}</li>`).join("")}</ul></section>` : ""}
+      <section><div class="row">
+        <button class="btn" type="button" id="dAddBefore">+ Add something before this</button>
+        ${isL ? `<button class="btn danger" type="button" id="dSkip">Skip this year</button>` : `<button class="btn danger" type="button" id="dDel">Delete</button>`}
+      </div>${isL ? `<p class="muted-note">Skipping takes the worksheet off the calendar without deleting it. You can put it back from the list at the bottom.</p>` : ""}</section>`;
+  } else if (drawer.mode === "add") {
+    body = `<div class="eyebrow">${laneName(drawer.lane)} · Add</div><h2>Add to ${fmt(drawer.at, { weekday: "short", month: "short", day: "numeric" })}</h2>
+      <p class="muted-note">It goes on this day, and everything after it moves later.</p>
+      <div class="typegrid" id="aType">${ADD_TYPES.map((t) => `<button type="button" data-t="${t}" aria-pressed="${drawer.type === t}">${TYPES[t]}</button>`).join("")}</div>
+      <label class="f">Name<input type="text" id="aTitle" value="${esc(drawer.title)}" maxlength="80" placeholder="${esc(placeholder(drawer.type))}"></label>
+      <div class="row" style="margin-top:12px"><span class="small" style="font-weight:600;color:var(--ink-soft)">Days it takes</span>
+        <span class="seg2" id="aDays">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="${drawer.days === n}">${n}</button>`).join("")}</span></div>
+      <label class="switch" style="margin-top:12px"><input type="checkbox" id="aBoth"> Add the same thing for ${laneName(drawer.lane === "algebra1" ? "prealgebra" : "algebra1")} too</label>
+      <div class="row" style="margin-top:16px"><button class="btn primary" type="button" id="aSave">Add it</button><button class="btn ghost" type="button" id="aCancel">Cancel</button></div>`;
+  } else if (drawer.mode === "calendar") {
+    const offs = Object.entries(calendar.off).sort();
+    body = `<div class="eyebrow">Both classes</div><h2>School calendar</h2>
+      <label class="f">First day of school<input type="date" id="cStart" value="${calendar.start}"></label>
+      <label class="f">Last day of school<input type="date" id="cEnd" value="${calendar.end}"></label>
+      ${calendar.endConfirmed ? "" : `<p class="muted-note" style="color:var(--danger)">The last day is a placeholder. Change it, or click “This is right.”</p><button class="btn small" type="button" id="cConfirm" style="margin-top:6px">This is right</button>`}
+      <section><div class="small" style="font-weight:600;color:var(--ink-soft)">Add a day off (or a few days in a row)</div>
+        <div class="row" style="margin-top:6px;align-items:flex-end">
+          <label class="f" style="flex:1 1 130px">From<input type="date" id="oFrom"></label>
+          <label class="f" style="flex:1 1 130px">To (optional)<input type="date" id="oTo"></label></div>
+        <label class="f">Why<input type="text" id="oWhy" placeholder="Spring break, Teacher institute day…" maxlength="60"></label>
+        <button class="btn primary" type="button" id="oAdd" style="margin-top:8px">Add day off</button>
+        <div class="small" style="font-weight:600;color:var(--ink-soft);margin-top:14px">Common days off you might have</div>
+        <div class="row" style="margin-top:6px">${SEED.suggestions.filter(([d]) => !calendar.off[d]).map(([d, n]) => `<button class="btn small" type="button" data-sug="${d}" data-why="${esc(n)}">+ ${esc(n)} (${fmt(d)})</button>`).join("") || '<span class="muted-note">All added.</span>'}</div>
+        <p class="muted-note">Check these against your school calendar before adding.</p></section>
+      <section><div class="small" style="font-weight:600;color:var(--ink-soft)">Days off (${offs.length})</div>
+        <ul class="offlist">${offs.map(([d, why]) => `<li><span><strong>${fmt(d, { weekday: "short", month: "short", day: "numeric" })}</strong> · ${esc(why)}</span>
+          <button class="btn ghost small" type="button" data-unoff="${d}" aria-label="Remove ${fmt(d)}">Remove</button></li>`).join("")}</ul></section>
+      <section><button class="btn" type="button" id="cLineup">Line up both classes with today</button>
+        <p class="muted-note">Fixes each class’s first lesson that isn’t open yet to the next school day, so the rest of the year flows from now.</p>
+        <button class="btn danger" type="button" id="cReset" style="margin-top:10px">Start over from my pacing guides</button></section>`;
+  }
+  host.innerHTML = `<div class="scrim" id="scrim"></div><aside class="drawer" role="dialog" aria-label="Edit"><button class="btn ghost x" type="button" id="dClose" aria-label="Close">✕</button>${body}
+    ${canEdit ? "" : `<p class="muted-note" style="margin-top:18px">You’re viewing only. Sign in to make changes.</p>`}</aside>`;
+  $("dClose").addEventListener("click", closeDrawer);
+  $("scrim").addEventListener("click", closeDrawer);
+  wireDrawer();
+}
+function placeholder(t) { return { quiz: "Unit 5 Quiz", test: "Unit 5 Test", review: "Unit 5 Review", project: "Linear Functions Project", special: "Field trip, assembly, i-Ready…", extra: "Lesson topic", noclass: "Assembly, half day…" }[t] || ""; }
+
+function wireDrawer() {
+  if (drawer.mode === "item") {
+    const bookId = drawer.lane, id = drawer.id;
+    const it = () => plans[bookId][indexOf(bookId, id)];
+    $("dDays").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => change(() => { it().days = +b.dataset.n; }, "Updated")));
+    $("dUp").addEventListener("click", () => change(() => { const i = indexOf(bookId, id); move(bookId, id, Math.max(0, i - 1)); delete it().pin; }, "Moved earlier"));
+    $("dDown").addEventListener("click", () => change(() => { const i = indexOf(bookId, id); move(bookId, id, i + 2); delete it().pin; }, "Moved later"));
+    $("dPin").addEventListener("change", (e) => { const v = e.target.value; if (v && L.validDate(v)) change(() => { it().pin = v; delete it().autoPin; }, `Fixed to ${fmt(v)}`); });
+    $("dUnpin")?.addEventListener("click", () => change(() => { delete it().pin; delete it().autoPin; }, "Fixed date removed"));
+    $("dAddBefore").addEventListener("click", () => { drawer = { mode: "add", lane: bookId, beforeId: id, at: layoutStart(bookId, id) || calendar.start, type: "quiz", title: "", days: 1 }; render(); });
+    $("dSkip")?.addEventListener("click", () => { change(() => { it().skip = true; }, "Skipped this year"); closeDrawer(); });
+    $("dDel")?.addEventListener("click", () => { change(() => { plans[bookId].splice(indexOf(bookId, id), 1); }, "Deleted"); closeDrawer(); });
+    $("dTitle")?.addEventListener("change", (e) => change(() => { it().title = e.target.value.trim().slice(0, 80); }, "Renamed"));
+    $("dType")?.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => change(() => { it().t = b.dataset.t; }, "Updated")));
+  } else if (drawer.mode === "add") {
+    const t = $("aTitle");
+    t.addEventListener("input", () => { drawer.title = t.value; });
+    $("aType").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { drawer.type = b.dataset.t; drawer.title = t.value; render(); }));
+    $("aDays").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { drawer.days = +b.dataset.n; drawer.title = t.value; render(); }));
+    $("aCancel").addEventListener("click", closeDrawer);
+    $("aSave").addEventListener("click", () => {
+      const both = $("aBoth").checked;
+      const make = () => ({ t: drawer.type, id: newId(), title: (t.value.trim() || placeholder(drawer.type).replace(/^Unit 5 /, "")).slice(0, 80), days: drawer.days });
+      change(() => {
+        for (const bookId of both ? ["prealgebra", "algebra1"] : [drawer.lane]) {
+          const item = make();
+          if (drawer.beforeId && bookId === drawer.lane) { plans[bookId].splice(indexOf(bookId, drawer.beforeId), 0, item); continue; }
+          const slot = slotFor(bookId, drawer.at);
+          plans[bookId].splice(slot.index, 0, item);
+          if (!slot.occupied) item.pin = drawer.at;
+        }
+      }, `Added ${TYPES[drawer.type].toLowerCase()}`);
+      closeDrawer();
+    });
+    setTimeout(() => t.focus(), 30);
+  } else if (drawer.mode === "calendar") {
+    $("cStart").addEventListener("change", (e) => { if (L.validDate(e.target.value)) change(() => { calendar.start = e.target.value; }, "First day saved"); });
+    $("cEnd").addEventListener("change", (e) => { if (L.validDate(e.target.value)) change(() => { calendar.end = e.target.value; calendar.endConfirmed = true; }, "Last day saved"); });
+    $("cConfirm")?.addEventListener("click", () => change(() => { calendar.endConfirmed = true; }, "Last day confirmed"));
+    $("oAdd").addEventListener("click", () => {
+      const a = $("oFrom").value, b = $("oTo").value || a, why = $("oWhy").value.trim() || "No school";
+      if (!L.validDate(a) || !L.validDate(b) || b < a) { setSave("Pick a valid date", "bad"); return; }
+      change(() => { for (let d = a; d <= b; d = addDays(d, 1)) if (isWeekday(d)) calendar.off[d] = why.slice(0, 60); }, "Day off added");
+    });
+    document.querySelectorAll("[data-sug]").forEach((b) => b.addEventListener("click", () => change(() => { calendar.off[b.dataset.sug] = b.dataset.why; }, "Day off added")));
+    document.querySelectorAll("[data-unoff]").forEach((b) => b.addEventListener("click", () => change(() => { delete calendar.off[b.dataset.unoff]; }, "Day off removed")));
+    $("cLineup").addEventListener("click", () => lineUpWithToday(true));
+    $("cReset").addEventListener("click", () => {
+      if (!confirm("Replace your plan with the starting plan from your pacing guides? You can undo this.")) return;
+      change(() => { plans = clone(SEED.plans); const keepCal = calendar; calendar = keepCal; for (const [b] of LANES) mergeNewLessons(b); lineUpWithToday(false); }, "Started over");
+    });
+  }
+}
+function layoutStart(bookId, id) { const lay = layout(); return Object.keys(lay.byDay).sort().find((d) => lay.byDay[d][bookId]?.it.id === id); }
+
+function jumpToday(smooth = true) {
+  const w = document.querySelector(`[data-week="${mondayOf(today)}"]`) || [...document.querySelectorAll("[data-week]")].find((x) => x.dataset.week >= mondayOf(today));
+  if (w) w.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+}
+$("todayBtn").addEventListener("click", () => jumpToday(true));
+$("calBtn").addEventListener("click", () => openDrawer({ mode: "calendar" }));
+$("printBtn").addEventListener("click", () => window.print());
+addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+</script>
+</body>
+</html>
