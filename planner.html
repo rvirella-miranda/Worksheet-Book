@@ -50,6 +50,9 @@
   color: var(--ink); font-weight: 700; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s; z-index: 2; }
 .lane:hover .add, .lane .add:focus-visible { opacity: 1; }
 .lane.empty { border: 1.5px dashed var(--grid-strong); }
+.lane.multi { flex-direction: column; gap: 3px; }
+.lane.multi .chip { padding: 3px 6px 4px; } .lane.multi .chip .t { -webkit-line-clamp: 2; font-size: 0.76rem; } .lane.multi .chip .s { display: none; }
+.chip.shared .k::after { content: " · same day"; font-weight: 600; }
 .lane.empty .add { opacity: 0.7; }
 .chip { --bg: var(--surface); --bd: var(--outline); --ink2: var(--ink-soft); flex: 1; min-width: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
   background: var(--bg); border: 2px solid var(--bd); border-radius: 10px; padding: 5px 7px 6px; display: flex; flex-direction: column; gap: 1px; }
@@ -276,13 +279,15 @@ const taughtLesson = (bookId, id) => {
 function layout() {
   const days = schoolDays(400);
   const end = calendar.end;
-  const res = { byDay: {}, info: {} };
+  const res = { byDay: {}, all: {}, start: {}, info: {} };
   // From today on, only what's still ahead is scheduled: lessons already open for students,
   // and everything planned before them, can only fill days before today.
   let firstFuture = days.findIndex((d) => d >= today);
   if (firstFuture < 0) firstFuture = days.length;
   for (const [bookId] of LANES) {
-    let cur = 0; const info = { last: null, lastLesson: null, conflicts: 0, late: 0, next: null, left: 0, pinMiss: {} };
+    let cur = 0, lastIdx = -1; const info = { last: null, lastLesson: null, conflicts: 0, late: 0, next: null, left: 0, pinMiss: {} };
+    const startOf = (res.start[bookId] = {});
+    const put = (d, cell) => { const day = (res.byDay[d] ||= {}); if (!day[bookId]) day[bookId] = cell; ((res.all[d] ||= {})[bookId] ||= []).push(cell); if (!(cell.it.id in startOf)) startOf[cell.it.id] = d; };
     const items = plans[bookId];
     let lastDone = -1;
     items.forEach((it, i) => { if (!it.skip && it.t === "L" && taughtLesson(bookId, it.id)) lastDone = i; });
@@ -292,6 +297,12 @@ function layout() {
       if (it.t === "L" && !lessonOf(bookId, it.id)) continue;
       const done = i <= lastDone;
       if (done && cur >= firstFuture) continue;           // already taught: not on future days
+      // Doubled up: shares the day of the item before it instead of taking a new day.
+      if (it.share && lastIdx >= 0 && (done || lastIdx >= firstFuture) && !(it.pin && !it.autoPin)) {
+        put(days[lastIdx], { it, n: 1, of: 1, shared: true });
+        if (it.t === "L" && !taughtLesson(bookId, it.id)) { info.left++; if (!info.next) info.next = { it, d: days[lastIdx] }; }
+        continue;
+      }
       if (!done && cur < firstFuture) cur = firstFuture;  // still ahead: starts no earlier than today
       if (it.pin && !it.autoPin && !done) {
         let pi = days.findIndex((d) => d >= it.pin);
@@ -301,7 +312,8 @@ function layout() {
       const n = Math.max(1, Math.min(10, it.days | 0 || 1));
       for (let k = 0; k < n && cur < days.length && !(done && cur >= firstFuture); k++, cur++) {
         const d = days[cur];
-        (res.byDay[d] ||= {})[bookId] = { it, n: k + 1, of: n };
+        put(d, { it, n: k + 1, of: n });
+        lastIdx = cur;
         if (d > end) info.late++;
         info.last = d;
         if (it.t === "L") info.lastLesson = d;
@@ -385,7 +397,7 @@ function chipHTML(bookId, lane, cell, d, lateFrom) {
   const title = isL ? (l ? l.title : it.id) : (it.title || TYPES[it.t]);
   const codes = isL ? (tagsFor(bookId, it.id, l) || []) : [];
   const kind = isL ? `U${esc(l ? l.unit : "")}-${String(l ? l.num : "").padStart(2, "0")}` : TYPES[it.t] || "Item";
-  const cls = ["chip", it.t, lane, taught ? "taught" : "", n > 1 ? "cont" : "", d > calendar.end ? "late" : "", selected === `${bookId}:${it.id}` ? "sel" : ""].join(" ");
+  const cls = ["chip", it.t, lane, cell.shared ? "shared" : "", taught ? "taught" : "", n > 1 ? "cont" : "", d > calendar.end ? "late" : "", selected === `${bookId}:${it.id}` ? "sel" : ""].join(" ");
   return `<button type="button" class="${cls}" draggable="${canEdit}" data-book="${bookId}" data-id="${esc(it.id)}"
       title="${esc(`${TYPES[it.t]}: ${title}${of > 1 ? ` (day ${n} of ${of})` : ""}${it.pin && !it.autoPin ? ` · fixed to ${fmt(it.pin)}` : ""}`)}">
     <span class="k"><span>${kind}${of > 1 ? ` · ${n}/${of}` : ""}</span><span>${taught ? "✓" : ""}${it.pin && !it.autoPin && n === 1 ? ' <span class="pin" aria-label="Fixed date">📌</span>' : ""}</span></span>
@@ -441,9 +453,9 @@ function render() {
       if (off || before || after) { html += `<div class="${cls}">${dh}<div class="offbox">${esc(off || (before ? "Before school starts" : "After the last day"))}</div></div>`; continue; }
       html += `<div class="${cls}" data-date="${d}">${dh}`;
       for (const [bookId, lane, name] of LANES) {
-        const cell = lay.byDay[d] && lay.byDay[d][bookId];
-        html += `<div class="lane ${cell ? "" : "empty"}" data-lane="${bookId}" data-date="${d}" aria-label="${name}, ${fmt(d)}">
-          ${cell ? chipHTML(bookId, lane, cell, d) : ""}
+        const cells = (lay.all[d] && lay.all[d][bookId]) || [];
+        html += `<div class="lane ${cells.length ? "" : "empty"} ${cells.length > 1 ? "multi" : ""}" data-lane="${bookId}" data-date="${d}" aria-label="${name}, ${fmt(d)}">
+          ${cells.map((c) => chipHTML(bookId, lane, c, d)).join("")}
           ${canEdit ? `<button type="button" class="add" data-add="${bookId}" data-date="${d}" aria-label="Add something for ${name} on ${fmt(d)}" title="Add a quiz, test, project…">+</button>` : ""}</div>`;
       }
       html += `</div>`;
@@ -508,6 +520,7 @@ function dropAt(bookId, id, date) {
   change(() => {
     const it = plans[bookId][indexOf(bookId, id)];
     move(bookId, id, to);
+    delete it.share;
     if (slot.occupied) { delete it.pin; delete it.autoPin; if (to === slot.index && slot.before) takePin(it, slot.before); }
     else { it.pin = date; delete it.autoPin; }
     selected = `${bookId}:${id}`;
@@ -528,7 +541,7 @@ function drawDrawer(lay) {
     const it = items[idx];
     const isL = it.t === "L";
     const l = isL ? lessonOf(drawer.lane, it.id) : null;
-    const start = Object.keys(lay.byDay).sort().find((d) => lay.byDay[d][drawer.lane]?.it === it);
+    const start = lay.start[drawer.lane][it.id];
     const codes = isL ? (tagsFor(drawer.lane, it.id, l) || []) : [];
     const taught = isL && taughtLesson(drawer.lane, it.id);
     body = `<div class="eyebrow">${laneName(drawer.lane)} · ${TYPES[it.t]}</div>
@@ -539,7 +552,10 @@ function drawDrawer(lay) {
       ${!isL ? `<label class="f">Name<input type="text" id="dTitle" value="${esc(it.title || "")}" maxlength="80"></label>
         <div class="f" style="margin-top:10px"><span class="small muted" style="font-weight:600">Type</span><div class="typegrid" id="dType">${ADD_TYPES.map((t) => `<button type="button" data-t="${t}" aria-pressed="${it.t === t}">${TYPES[t]}</button>`).join("")}</div></div>` : ""}
       <section><div class="row"><span class="small" style="font-weight:600;color:var(--ink-soft)">Days it takes</span>
-        <span class="seg2" id="dDays">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="${(it.days || 1) === n}">${n}</button>`).join("")}</span></div></section>
+        <span class="seg2" id="dDays">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="${!it.share && (it.days || 1) === n}" ${it.share ? "disabled" : ""}>${n}</button>`).join("")}</span></div>
+        <label class="switch" style="margin-top:12px"><input type="checkbox" id="dShare" ${it.share ? "checked" : ""} ${idx === 0 ? "disabled" : ""}>Double up: same day as the item before it</label>
+        ${nextOf(drawer.lane, idx) ? `<button class="btn small" type="button" id="dPull" style="margin-top:10px">Pull the next item onto this day</button>` : ""}
+        <p class="muted-note">Doubling up puts two items in one class period, and everything after them moves a day earlier.</p></section>
       <section><div class="small" style="font-weight:600;color:var(--ink-soft)">Move</div>
         <div class="row" style="margin-top:6px">
           <button class="btn" type="button" id="dUp">↑ One earlier</button><button class="btn" type="button" id="dDown">↓ One later</button></div>
@@ -558,6 +574,7 @@ function drawDrawer(lay) {
       <label class="f">Name<input type="text" id="aTitle" value="${esc(drawer.title)}" maxlength="80" placeholder="${esc(placeholder(drawer.type))}"></label>
       <div class="row" style="margin-top:12px"><span class="small" style="font-weight:600;color:var(--ink-soft)">Days it takes</span>
         <span class="seg2" id="aDays">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="${drawer.days === n}">${n}</button>`).join("")}</span></div>
+      ${!drawer.beforeId && slotFor(drawer.lane, drawer.at).occupied ? `<label class="switch" style="margin-top:12px"><input type="checkbox" id="aShare"> Double up: keep what’s already on this day and add this to the same day</label>` : ""}
       <label class="switch" style="margin-top:12px"><input type="checkbox" id="aBoth"> Add the same thing for ${laneName(drawer.lane === "algebra1" ? "prealgebra" : "algebra1")} too</label>
       <div class="row" style="margin-top:16px"><button class="btn primary" type="button" id="aSave">Add it</button><button class="btn ghost" type="button" id="aCancel">Cancel</button></div>`;
   } else if (drawer.mode === "calendar") {
@@ -593,6 +610,8 @@ function wireDrawer() {
     const bookId = drawer.lane, id = drawer.id;
     const it = () => plans[bookId][indexOf(bookId, id)];
     $("dDays").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => change(() => { it().days = +b.dataset.n; }, "Updated")));
+    $("dShare").addEventListener("change", (e) => change(() => { if (e.target.checked) { it().share = true; delete it().pin; delete it().autoPin; } else delete it().share; }, e.target.checked ? "Doubled up" : "Back to its own day"));
+    $("dPull")?.addEventListener("click", () => change(() => { const nx = nextOf(bookId, indexOf(bookId, id)); if (nx) { nx.share = true; delete nx.pin; delete nx.autoPin; } }, "Doubled up"));
     $("dUp").addEventListener("click", () => change(() => { const i = indexOf(bookId, id); move(bookId, id, Math.max(0, i - 1)); delete it().pin; }, "Moved earlier"));
     $("dDown").addEventListener("click", () => change(() => { const i = indexOf(bookId, id); move(bookId, id, i + 2); delete it().pin; }, "Moved later"));
     $("dPin").addEventListener("change", (e) => { const v = e.target.value; if (v && L.validDate(v)) change(() => { it().pin = v; delete it().autoPin; }, `Fixed to ${fmt(v)}`); });
@@ -609,13 +628,18 @@ function wireDrawer() {
     $("aDays").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { drawer.days = +b.dataset.n; drawer.title = t.value; render(); }));
     $("aCancel").addEventListener("click", closeDrawer);
     $("aSave").addEventListener("click", () => {
-      const both = $("aBoth").checked;
+      const both = $("aBoth").checked, share = !!$("aShare")?.checked;
       const make = () => ({ t: drawer.type, id: newId(), title: (t.value.trim() || placeholder(drawer.type).replace(/^Unit 5 /, "")).slice(0, 80), days: drawer.days });
       change(() => {
         for (const bookId of both ? ["prealgebra", "algebra1"] : [drawer.lane]) {
           const item = make();
           if (drawer.beforeId && bookId === drawer.lane) { const old = plans[bookId][indexOf(bookId, drawer.beforeId)]; plans[bookId].splice(indexOf(bookId, drawer.beforeId), 0, item); takePin(item, old); continue; }
           const slot = slotFor(bookId, drawer.at);
+          if (share && slot.occupied && bookId === drawer.lane) {
+            const lay = layout(); const cells = lay.all[drawer.at][bookId];
+            const lastIt = cells[cells.length - 1].it;
+            plans[bookId].splice(indexOf(bookId, lastIt.id) + 1, 0, item); item.share = true; continue;
+          }
           const old = slot.occupied ? plans[bookId][slot.index] : null;
           plans[bookId].splice(slot.index, 0, item);
           if (!slot.occupied) item.pin = drawer.at; else if (old === slot.before) takePin(item, old);
@@ -641,7 +665,9 @@ function wireDrawer() {
     });
   }
 }
-function layoutStart(bookId, id) { const lay = layout(); return Object.keys(lay.byDay).sort().find((d) => lay.byDay[d][bookId]?.it.id === id); }
+// The next item still on the calendar after position idx (not skipped).
+function nextOf(bookId, idx) { const items = plans[bookId]; for (let j = idx + 1; j < items.length; j++) if (!items[j].skip) return items[j]; return null; }
+function layoutStart(bookId, id) { return layout().start[bookId][id]; }
 
 function jumpToday(smooth = true) {
   const w = document.querySelector(`[data-week="${mondayOf(today)}"]`) || [...document.querySelectorAll("[data-week]")].find((x) => x.dataset.week >= mondayOf(today));
