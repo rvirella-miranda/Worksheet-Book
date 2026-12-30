@@ -236,7 +236,6 @@ function adoptCloud() {
     plans = clone(SEED.plans);
     calendar = clone(SEED.calendar);
     savedFromCloud = false;
-    lineUpWithToday(false);      // start each class at its first lesson not taught yet
   }
   for (const [bookId] of LANES) mergeNewLessons(bookId);
 }
@@ -278,18 +277,29 @@ function layout() {
   const days = schoolDays(400);
   const end = calendar.end;
   const res = { byDay: {}, info: {} };
+  // From today on, only what's still ahead is scheduled: lessons already open for students,
+  // and everything planned before them, can only fill days before today.
+  let firstFuture = days.findIndex((d) => d >= today);
+  if (firstFuture < 0) firstFuture = days.length;
   for (const [bookId] of LANES) {
-    let cur = 0; const info = { last: null, lastLesson: null, conflicts: 0, late: 0, next: null, left: 0 };
-    for (const it of plans[bookId]) {
+    let cur = 0; const info = { last: null, lastLesson: null, conflicts: 0, late: 0, next: null, left: 0, pinMiss: {} };
+    const items = plans[bookId];
+    let lastDone = -1;
+    items.forEach((it, i) => { if (!it.skip && it.t === "L" && taughtLesson(bookId, it.id)) lastDone = i; });
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
       if (it.skip) continue;
       if (it.t === "L" && !lessonOf(bookId, it.id)) continue;
-      if (it.pin) {
+      const done = i <= lastDone;
+      if (done && cur >= firstFuture) continue;           // already taught: not on future days
+      if (!done && cur < firstFuture) cur = firstFuture;  // still ahead: starts no earlier than today
+      if (it.pin && !it.autoPin && !done) {
         let pi = days.findIndex((d) => d >= it.pin);
         if (pi < 0) pi = days.length - 1;
-        if (pi >= cur || it.autoPin) cur = pi; else info.conflicts++;
+        if (pi >= cur) cur = pi; else { info.conflicts++; info.pinMiss[it.id] = true; }
       }
       const n = Math.max(1, Math.min(10, it.days | 0 || 1));
-      for (let k = 0; k < n && cur < days.length; k++, cur++) {
+      for (let k = 0; k < n && cur < days.length && !(done && cur >= firstFuture); k++, cur++) {
         const d = days[cur];
         (res.byDay[d] ||= {})[bookId] = { it, n: k + 1, of: n };
         if (d > end) info.late++;
@@ -341,7 +351,7 @@ addEventListener("keydown", (e) => {
 const indexOf = (bookId, id) => plans[bookId].findIndex((i) => i.id === id);
 // Something placed right before a pinned item takes over its fixed date, and the pinned item follows it.
 function takePin(newItem, oldItem) {
-  if (!oldItem || !oldItem.pin || newItem === oldItem) return;
+  if (!oldItem || !oldItem.pin || oldItem.autoPin || newItem === oldItem) return;
   newItem.pin = oldItem.pin; if (oldItem.autoPin) newItem.autoPin = true;
   delete oldItem.pin; delete oldItem.autoPin;
 }
@@ -377,8 +387,8 @@ function chipHTML(bookId, lane, cell, d, lateFrom) {
   const kind = isL ? `U${esc(l ? l.unit : "")}-${String(l ? l.num : "").padStart(2, "0")}` : TYPES[it.t] || "Item";
   const cls = ["chip", it.t, lane, taught ? "taught" : "", n > 1 ? "cont" : "", d > calendar.end ? "late" : "", selected === `${bookId}:${it.id}` ? "sel" : ""].join(" ");
   return `<button type="button" class="${cls}" draggable="${canEdit}" data-book="${bookId}" data-id="${esc(it.id)}"
-      title="${esc(`${TYPES[it.t]}: ${title}${of > 1 ? ` (day ${n} of ${of})` : ""}${it.pin ? ` · starts on ${fmt(it.pin)}` : ""}`)}">
-    <span class="k"><span>${kind}${of > 1 ? ` · ${n}/${of}` : ""}</span><span>${taught ? "✓" : ""}${it.pin && n === 1 ? ' <span class="pin" aria-label="Fixed date">📌</span>' : ""}</span></span>
+      title="${esc(`${TYPES[it.t]}: ${title}${of > 1 ? ` (day ${n} of ${of})` : ""}${it.pin && !it.autoPin ? ` · fixed to ${fmt(it.pin)}` : ""}`)}">
+    <span class="k"><span>${kind}${of > 1 ? ` · ${n}/${of}` : ""}</span><span>${taught ? "✓" : ""}${it.pin && !it.autoPin && n === 1 ? ' <span class="pin" aria-label="Fixed date">📌</span>' : ""}</span></span>
     <span class="t">${esc(title)}</span>
     ${codes.length && n === 1 ? `<span class="s">${esc(codes.join(" · "))}</span>` : ""}
   </button>`;
@@ -392,10 +402,10 @@ function render() {
 
   // banner
   const notes = [];
-  if (!savedFromCloud) notes.push(`This is a starting plan built from your pacing guides: every worksheet in order, with the quizzes, reviews, tests and special days from the guides in between. Each class starts at its first lesson that isn’t open yet on the first school day from today. ${canEdit ? "Your first change saves it to your books." : "Sign in to start editing."}`);
+  if (!savedFromCloud) notes.push(`This is a starting plan built from your pacing guides: every worksheet in order, with the quizzes, reviews, tests and special days from the guides in between. From today on, each class picks up right after the last lesson you’ve opened for students; lessons you’ve already opened stay on the days before today. ${canEdit ? "Your first change saves it to your books." : "Sign in to start editing."}`);
   if (!calendar.endConfirmed) notes.push(`Your pacing guides have days off only through January. Add spring days off and check the last day of school (set to ${fmt(calendar.end, { month: "long", day: "numeric", year: "numeric" })} for now) in <strong>School calendar</strong>.`);
   $("banner").innerHTML = notes.length ? `<div class="banner">${notes.map((n) => `<p style="margin:4px 0">${n}</p>`).join("")}
-    ${canEdit ? `<button class="btn" type="button" data-act="cal">Open school calendar</button><button class="btn" type="button" data-act="lineup">Line up with today</button>` : ""}</div>` : "";
+    ${canEdit ? `<button class="btn" type="button" data-act="cal">Open school calendar</button>` : ""}</div>` : "";
 
   // summaries
   const left = schoolDays().filter((d) => d >= today).length;
@@ -475,7 +485,6 @@ function wire() {
   app.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openDrawer({ mode: "add", lane: b.dataset.add, at: b.dataset.date, type: "quiz", title: "", days: 1 }); }));
   app.querySelectorAll("[data-unskip]").forEach((b) => b.addEventListener("click", () => change(() => { const it = plans[b.dataset.unskip][indexOf(b.dataset.unskip, b.dataset.id)]; delete it.skip; }, "Put back")));
   document.querySelectorAll("[data-act=cal]").forEach((b) => b.addEventListener("click", () => openDrawer({ mode: "calendar" })));
-  document.querySelectorAll("[data-act=lineup]").forEach((b) => b.addEventListener("click", () => lineUpWithToday(true)));
 }
 
 // Index in the class's list where something placed on `date` should go: before the item now on that day,
@@ -525,7 +534,8 @@ function drawDrawer(lay) {
     body = `<div class="eyebrow">${laneName(drawer.lane)} · ${TYPES[it.t]}</div>
       <h2>${esc(isL ? l?.title : it.title || TYPES[it.t])}</h2>
       <p class="muted-note">${isL ? `Unit ${esc(l?.unit)}, lesson ${l?.num} · ${taught ? "Taught (open for students)" : "Not open for students yet"}` : ""}
-        ${start ? `<br>${it.days > 1 ? "Starts" : "On"} ${fmt(start, { weekday: "long", month: "long", day: "numeric" })}${it.pin ? " (fixed date 📌)" : ""}` : ""}</p>
+        ${start ? `<br>${it.days > 1 ? "Starts" : "On"} ${fmt(start, { weekday: "long", month: "long", day: "numeric" })}${it.pin && !it.autoPin && !lay.info[drawer.lane].pinMiss[it.id] ? " (fixed date 📌)" : ""}` : ""}</p>
+      ${it.pin && !it.autoPin && lay.info[drawer.lane].pinMiss[it.id] ? `<p class="muted-note" style="color:var(--danger)">Its fixed date (${fmt(it.pin)}) can’t be met: the items before it don’t fit by then. Move or skip something earlier, or pick a later date.</p>` : ""}
       ${!isL ? `<label class="f">Name<input type="text" id="dTitle" value="${esc(it.title || "")}" maxlength="80"></label>
         <div class="f" style="margin-top:10px"><span class="small muted" style="font-weight:600">Type</span><div class="typegrid" id="dType">${ADD_TYPES.map((t) => `<button type="button" data-t="${t}" aria-pressed="${it.t === t}">${TYPES[t]}</button>`).join("")}</div></div>` : ""}
       <section><div class="row"><span class="small" style="font-weight:600;color:var(--ink-soft)">Days it takes</span>
@@ -568,9 +578,7 @@ function drawDrawer(lay) {
       <section><div class="small" style="font-weight:600;color:var(--ink-soft)">Days off (${offs.length})</div>
         <ul class="offlist">${offs.map(([d, why]) => `<li><span><strong>${fmt(d, { weekday: "short", month: "short", day: "numeric" })}</strong> · ${esc(why)}</span>
           <button class="btn ghost small" type="button" data-unoff="${d}" aria-label="Remove ${fmt(d)}">Remove</button></li>`).join("")}</ul></section>
-      <section><button class="btn" type="button" id="cLineup">Line up both classes with today</button>
-        <p class="muted-note">Fixes each class’s first lesson that isn’t open yet to the next school day, so the rest of the year flows from now.</p>
-        <button class="btn danger" type="button" id="cReset" style="margin-top:10px">Start over from my pacing guides</button></section>`;
+      <section><button class="btn danger" type="button" id="cReset">Start over from my pacing guides</button></section>`;
   }
   host.innerHTML = `<div class="scrim" id="scrim"></div><aside class="drawer" role="dialog" aria-label="Edit"><button class="btn ghost x" type="button" id="dClose" aria-label="Close">✕</button>${body}
     ${canEdit ? "" : `<p class="muted-note" style="margin-top:18px">You’re viewing only. Sign in to make changes.</p>`}</aside>`;
@@ -627,10 +635,9 @@ function wireDrawer() {
     });
     document.querySelectorAll("[data-sug]").forEach((b) => b.addEventListener("click", () => change(() => { calendar.off[b.dataset.sug] = b.dataset.why; }, "Day off added")));
     document.querySelectorAll("[data-unoff]").forEach((b) => b.addEventListener("click", () => change(() => { delete calendar.off[b.dataset.unoff]; }, "Day off removed")));
-    $("cLineup").addEventListener("click", () => lineUpWithToday(true));
     $("cReset").addEventListener("click", () => {
       if (!confirm("Replace your plan with the starting plan from your pacing guides? You can undo this.")) return;
-      change(() => { plans = clone(SEED.plans); const keepCal = calendar; calendar = keepCal; for (const [b] of LANES) mergeNewLessons(b); lineUpWithToday(false); }, "Started over");
+      change(() => { plans = clone(SEED.plans); for (const [b] of LANES) mergeNewLessons(b); }, "Started over");
     });
   }
 }
