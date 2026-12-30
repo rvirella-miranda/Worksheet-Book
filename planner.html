@@ -101,6 +101,21 @@
 .lanekey { display: none; justify-content: space-around; margin: 16px 0 0 4.2rem; font-size: 0.8rem; font-weight: 700; }
 .lanekey .pa { color: var(--mint-ink); } .lanekey .a1 { color: var(--sky-ink); }
 .skipped { margin-top: 30px; }
+.unitsel { font: inherit; font-size: 0.9rem; font-weight: 600; min-height: 40px; padding: 6px 10px; border: 2px solid var(--outline); border-radius: 999px; background: var(--surface); color: var(--ink); max-width: 16rem; }
+.unitsel:disabled { opacity: 0.5; }
+.unit-head { text-align: center; margin: 30px 0 4px; }
+.unit-head h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.unit-head p { margin: 6px 0 0; font-family: var(--serif); font-style: italic; font-size: 1.1rem; color: var(--ink-soft); }
+.one .wk-head, .one .day { grid-template-rows: 1.6rem 1fr; }
+.one .lane { min-height: 4.6rem; }
+.one .chip .t { font-size: 0.95rem; -webkit-line-clamp: 3; }
+.day.out { visibility: hidden; }
+.clean .add, .clean .chip .s, .clean .pin, .clean .tick, .clean .lanekey + .x { display: none !important; }
+.clean .day.past { opacity: 1; }
+.clean .hero, .clean .page-foot { display: none; }
+.clean .chip.taught { --bg: var(--surface); }
+.clean .lane.empty { border-color: transparent; }
+@media (max-width: 760px) { .one .day { grid-template-columns: 4.2rem minmax(0, 1fr); } }
 .skipped ul { margin: 8px 0 0; padding-left: 1.2em; }
 .skipped li { margin: 4px 0; }
 .scrim { position: fixed; inset: 0; z-index: 39; background: rgba(40, 30, 50, 0.25); }
@@ -141,6 +156,10 @@
   <div class="pl-bar" id="bar">
     <button class="btn" id="undoBtn" type="button" disabled>↶ Undo</button>
     <button class="btn" id="redoBtn" type="button" disabled>↷ Redo</button>
+    <span class="seg2" id="clsSeg" role="group" aria-label="Show which class">
+      <button type="button" data-cls="both" aria-pressed="true">Both</button><button type="button" data-cls="prealgebra" aria-pressed="false">Pre-Algebra</button><button type="button" data-cls="algebra1" aria-pressed="false">Algebra 1</button></span>
+    <select id="unitSel" aria-label="Show one unit" class="unitsel"><option value="all">All units</option></select>
+    <label class="switch"><input type="checkbox" id="cleanSw"> Student view</label>
     <button class="btn" id="todayBtn" type="button">Jump to this week</button>
     <button class="btn" id="calBtn" type="button">School calendar</button>
     <button class="btn" id="printBtn" type="button">Print</button>
@@ -407,13 +426,32 @@ function chipHTML(bookId, lane, cell, d, lateFrom) {
   const codes = isL ? (tagsFor(bookId, it.id, l) || []) : [];
   const kind = isL ? `U${esc(l ? l.unit : "")}-${String(l ? l.num : "").padStart(2, "0")}` : TYPES[it.t] || "Item";
   const cls = ["chip", it.t, lane, cell.shared ? "shared" : "", taught ? "taught" : "", n > 1 ? "cont" : "", d > calendar.end ? "late" : "", selected === `${bookId}:${it.id}` ? "sel" : ""].join(" ");
-  return `<button type="button" class="${cls}" draggable="${canEdit}" data-book="${bookId}" data-id="${esc(it.id)}"
+  return `<button type="button" class="${cls}" draggable="${canEdit && !view.clean}" data-book="${bookId}" data-id="${esc(it.id)}"
       title="${esc(`${TYPES[it.t]}: ${title}${of > 1 ? ` (day ${n} of ${of})` : ""}${it.pin && !it.autoPin ? ` · fixed to ${fmt(it.pin)}` : ""}`)}">
-    <span class="k"><span>${kind}${of > 1 ? ` · ${n}/${of}` : ""}</span><span>${taught ? "✓" : ""}${it.pin && !it.autoPin && n === 1 ? ' <span class="pin" aria-label="Fixed date">📌</span>' : ""}</span></span>
+    <span class="k"><span>${kind}${of > 1 ? ` · ${n}/${of}` : ""}</span><span>${taught ? '<span class="tick">✓</span>' : ""}${it.pin && !it.autoPin && n === 1 ? ' <span class="pin" aria-label="Fixed date">📌</span>' : ""}</span></span>
     <span class="t">${esc(title)}</span>
     ${codes.length && n === 1 ? `<span class="s">${esc(codes.join(" · "))}</span>` : ""}
   </button>`;
 }
+
+// ---------- which class / unit to show ----------
+let view = { cls: "both", unit: "all", clean: false };
+try { const v = JSON.parse(localStorage.getItem("pl-view") || "null"); if (v && typeof v === "object") view = { ...view, ...v }; } catch {}
+const saveView = () => { try { localStorage.setItem("pl-view", JSON.stringify(view)); } catch {} };
+// Unit of every item: a worksheet's own unit; a quiz, test or other item takes the unit of the lesson before it.
+function itemUnits(bookId) {
+  const m = new Map(); let u = null; const pending = [];
+  for (const it of plans[bookId]) {
+    if (it.t === "L") {
+      const l = lessonOf(bookId, it.id); if (!l) continue;
+      u = String(l.unit); pending.splice(0).forEach((id) => m.set(id, u)); m.set(it.id, u);
+    } else if (u === null) pending.push(it.id); else m.set(it.id, u);
+  }
+  return m;
+}
+$("clsSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-cls]"); if (!b) return; view.cls = b.dataset.cls; if (view.cls === "both") view.unit = "all"; saveView(); render(); });
+$("unitSel").addEventListener("change", (e) => { view.unit = e.target.value; saveView(); render(); if (view.unit !== "all") document.querySelector(".unit-head")?.scrollIntoView({ block: "start" }); });
+$("cleanSw").addEventListener("change", (e) => { view.clean = e.target.checked; saveView(); render(); });
 
 function render() {
   if (!plans || !books.prealgebra || !books.algebra1) return;
@@ -425,7 +463,7 @@ function render() {
   const notes = [];
   if (!savedFromCloud) notes.push(`This is a starting plan built from your pacing guides: every worksheet in order, with the quizzes, reviews, tests and special days from the guides in between. From today on, each class picks up right after the last lesson you’ve opened for students; lessons you’ve already opened stay on the days before today. ${canEdit ? "Your first change saves it to your books." : "Sign in to start editing."}`);
   if (!calendar.endConfirmed) notes.push(`Your pacing guides have days off only through January. Add spring days off and check the last day of school (set to ${fmt(calendar.end, { month: "long", day: "numeric", year: "numeric" })} for now) in <strong>School calendar</strong>.`);
-  $("banner").innerHTML = notes.length ? `<div class="banner">${notes.map((n) => `<p style="margin:4px 0">${n}</p>`).join("")}
+  $("banner").innerHTML = notes.length && !view.clean ? `<div class="banner">${notes.map((n) => `<p style="margin:4px 0">${n}</p>`).join("")}
     ${canEdit ? `<button class="btn" type="button" data-act="cal">Open school calendar</button>` : ""}</div>` : "";
 
   // summaries
@@ -447,25 +485,53 @@ function render() {
     .map(([k, n]) => `<span><i class="chip ${k === "taught" ? "L pa taught" : k === "L" ? "L pa" : k}" style="padding:0;flex:none"></i>${n}</span>`).join("")}<span>📌 fixed date</span></div>`;
 
   // weeks
+  const shown = LANES.filter(([b]) => view.cls === "both" || view.cls === b);
+  const single = shown.length === 1 ? shown[0][0] : null;
+  // toolbar state
+  $("clsSeg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cls === view.cls)));
+  const unitSel = $("unitSel");
+  const unitList = single ? L.groupLessons(books[single]).map((g) => [String(g.unit), g.unitTitle]) : [];
+  const unitName = (u, t) => (!t || t.trim().toLowerCase() === `unit ${u}`.toLowerCase() ? `Unit ${u}` : `Unit ${u}: ${t}`);
+  if (single && !unitList.some(([u]) => u === view.unit)) view.unit = "all";
+  unitSel.innerHTML = `<option value="all">${single ? "All units" : "Pick one class to choose a unit"}</option>` + unitList.map(([u, t]) => `<option value="${esc(u)}" ${view.unit === u ? "selected" : ""}>${esc(unitName(u, t))}</option>`).join("");
+  unitSel.disabled = !single;
+  $("cleanSw").checked = view.clean;
+  document.body.classList.toggle("clean", view.clean);
+
+  let uStart = null, uEnd = null, unitHead = "";
+  if (single && view.unit !== "all") {
+    const um = itemUnits(single);
+    const ds = Object.keys(lay.all).filter((d) => (lay.all[d][single] || []).some((c) => um.get(c.it.id) === view.unit)).sort();
+    if (ds.length) { uStart = ds[0]; uEnd = ds[ds.length - 1]; }
+    const title = unitList.find(([u]) => u === view.unit)?.[1] || "";
+    const yr = (d) => parse(d).getFullYear();
+    unitHead = `<div class="unit-head"><div class="eyebrow">${esc(laneName(single))}</div><h2>${esc(unitName(view.unit, title))}</h2>
+      <p>${uStart ? `${fmt(uStart, { weekday: "short", month: "long", day: "numeric" })}${yr(uStart) !== yr(uEnd) ? `, ${yr(uStart)}` : ""} – ${fmt(uEnd, { weekday: "short", month: "long", day: "numeric" })}, ${yr(uEnd)}` : "Not on the calendar yet"}</p></div>`;
+  } else if (view.clean) {
+    unitHead = `<div class="unit-head"><h2>${single ? esc(laneName(single)) : "Pre-Algebra & Algebra 1"}</h2></div>`;
+  }
   const lastAny = Object.values(lay.info).reduce((m, i) => (i.last && i.last > m ? i.last : m), calendar.end);
   let html = "", month = "";
   for (let mon = mondayOf(calendar.start); mon <= lastAny; mon = addDays(mon, 7)) {
     if (mon > calendar.end && !Object.keys(lay.byDay).some((d) => d >= mon && d < addDays(mon, 7))) continue;
+    if (uStart && (addDays(mon, 4) < uStart || mon > uEnd)) continue;
+    if (single && view.unit !== "all" && !uStart) continue;
     const m = MONTHS[parse(addDays(mon, 4)).getMonth()];
-    if (m !== month) { month = m; html += `<h2 class="month">${m} ${parse(addDays(mon, 4)).getFullYear()}</h2>`; }
-    html += `<div class="week" data-week="${mon}"><div class="wk-head"><span></span><span class="lane-l pa">Pre-Algebra</span><span class="lane-l a1">Algebra 1</span></div>`;
+    if (m !== month && !uStart) { month = m; html += `<h2 class="month">${m} ${parse(addDays(mon, 4)).getFullYear()}</h2>`; }
+    html += `<div class="week" data-week="${mon}"><div class="wk-head"><span></span>${shown.map(([, lane, name]) => `<span class="lane-l ${lane}">${name}</span>`).join("")}</div>`;
     for (let k = 0; k < 5; k++) {
       const d = addDays(mon, k);
+      const dh = `<div class="dh"><span>${parse(d).toLocaleDateString("en-US", { weekday: "short" })}</span><span>${fmt(d)}</span></div>`;
+      if (uStart && (d < uStart || d > uEnd)) { html += `<div class="day out">${dh}</div>`; continue; }
       const off = calendar.off[d], before = d < calendar.start, after = d > calendar.end && !lay.byDay[d];
       const cls = ["day", d === today ? "today" : "", d < today ? "past" : "", off || before || after ? "off" : ""].join(" ");
-      const dh = `<div class="dh"><span>${parse(d).toLocaleDateString("en-US", { weekday: "short" })}</span><span>${fmt(d)}</span></div>`;
       if (off || before || after) { html += `<div class="${cls}">${dh}<div class="offbox">${esc(off || (before ? "Before school starts" : "After the last day"))}</div></div>`; continue; }
       html += `<div class="${cls}" data-date="${d}">${dh}`;
-      for (const [bookId, lane, name] of LANES) {
+      for (const [bookId, lane, name] of shown) {
         const cells = (lay.all[d] && lay.all[d][bookId]) || [];
         html += `<div class="lane ${cells.length ? "" : "empty"} ${cells.length > 1 ? "multi" : ""}" data-lane="${bookId}" data-date="${d}" aria-label="${name}, ${fmt(d)}">
           ${cells.map((c) => chipHTML(bookId, lane, c, d)).join("")}
-          ${canEdit ? `<button type="button" class="add" data-add="${bookId}" data-date="${d}" aria-label="Add something for ${name} on ${fmt(d)}" title="Add a quiz, test, project…">+</button>` : ""}</div>`;
+          ${canEdit && !view.clean ? `<button type="button" class="add" data-add="${bookId}" data-date="${d}" aria-label="Add something for ${name} on ${fmt(d)}" title="Add a quiz, test, project…">+</button>` : ""}</div>`;
       }
       html += `</div>`;
     }
@@ -479,8 +545,11 @@ function render() {
       ${canEdit ? ` <button class="btn ghost small" type="button" data-unskip="${bookId}" data-id="${esc(it.id)}">Put back</button>` : ""}</li>`).join("")}</ul></div>`;
   }).join("");
 
-  $("app").innerHTML = `<div class="sums">${sums}</div>${legend}<div class="lanekey"><span class="pa">Pre-Algebra</span><span class="a1">Algebra 1</span></div>${html}
-    ${skippedHTML ? `<section class="card skipped"><h3>Skipped this year</h3><p class="muted-note">These aren’t on the calendar. Put one back and it returns to its old spot.</p>${skippedHTML}</section>` : ""}`;
+  const studentLegend = `<div class="legend">${[["quiz", "Quiz"], ["test", "Test"], ["review", "Review"], ["project", "Project"], ["special", "Special day"]].map(([k, n]) => `<span><i class="chip ${k}" style="padding:0;flex:none"></i>${n}</span>`).join("")}</div>`;
+  $("app").className = shown.length === 1 ? "one" : "";
+  $("app").innerHTML = `${view.clean ? "" : `<div class="sums">${sums}</div>`}${unitHead}${view.clean ? studentLegend : legend}
+    ${shown.length > 1 ? `<div class="lanekey"><span class="pa">Pre-Algebra</span><span class="a1">Algebra 1</span></div>` : ""}${html}
+    ${skippedHTML && !view.clean ? `<section class="card skipped"><h3>Skipped this year</h3><p class="muted-note">These aren’t on the calendar. Put one back and it returns to its old spot.</p>${skippedHTML}</section>` : ""}`;
   wire();
   if (!scrolledToday) { scrolledToday = true; setTimeout(() => jumpToday(false), 50); }
   if (drawer) drawDrawer(lay);
