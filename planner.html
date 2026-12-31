@@ -237,6 +237,7 @@ onAuthStateChanged(auth, (u) => {
   user = u;
   canEdit = !!u && TEACHER_EMAILS.map((e) => e.toLowerCase()).includes((u.email || "").toLowerCase());
   $("signBtn").hidden = canEdit;
+  if (canEdit && cleanupPending) { cleanupPending = false; dirty = true; scheduleSave(); }
   $("signBtn").textContent = u && !canEdit ? "This account can’t edit" : "Sign in to edit";
   setSave(canEdit ? (dirty ? "Not saved yet" : savedFromCloud ? "Saved" : "") : "View only", canEdit ? "" : "");
   render();
@@ -260,7 +261,15 @@ function adoptCloud() {
     savedFromCloud = false;
   }
   for (const [bookId] of LANES) mergeNewLessons(bookId);
+  // Blank "DAY 11"-style slots from the pacing guides were added as special days by mistake; take them out.
+  let removed = 0;
+  for (const [bookId] of LANES) {
+    const keep = plans[bookId].filter((it) => !(it.t === "special" && /^(pa|a1)e\d+$/.test(it.id) && /^day\s*\d+$/i.test((it.title || "").trim())));
+    removed += plans[bookId].length - keep.length; plans[bookId] = keep;
+  }
+  if (removed && savedFromCloud) { cleanupPending = true; if (canEdit) { cleanupPending = false; dirty = true; scheduleSave(); } }
 }
+let cleanupPending = false;
 
 // Lessons added to a book after the plan was made go right after the lesson before them.
 function mergeNewLessons(bookId) {
@@ -552,6 +561,7 @@ function render() {
     ${skippedHTML && !view.clean ? `<section class="card skipped"><h3>Skipped this year</h3><p class="muted-note">These aren’t on the calendar. Put one back and it returns to its old spot.</p>${skippedHTML}</section>` : ""}`;
   wire();
   if (!scrolledToday) { scrolledToday = true; setTimeout(() => jumpToday(false), 50); }
+  if (printOnLoad) { printOnLoad = false; history.replaceState(null, "", location.pathname); setTimeout(() => window.print(), 700); }
   if (drawer) drawDrawer(lay);
 }
 
@@ -753,7 +763,23 @@ function jumpToday(smooth = true) {
 }
 $("todayBtn").addEventListener("click", () => jumpToday(true));
 $("calBtn").addEventListener("click", () => openDrawer({ mode: "calendar" }));
-$("printBtn").addEventListener("click", () => window.print());
+// Printing is blocked inside embeds (like a Google Site), so there Print opens the planner in its own tab
+// with the same class, unit and student view, and prints from there.
+const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
+$("printBtn").addEventListener("click", () => {
+  if (!framed) { window.print(); return; }
+  const u = new URL(location.href);
+  u.hash = ""; u.searchParams.set("print", "1"); u.searchParams.set("cls", view.cls); u.searchParams.set("unit", view.unit); u.searchParams.set("clean", view.clean ? "1" : "0");
+  const w = window.open(u.toString(), "_blank", "noopener");
+  if (!w) setSave("Open the planner in its own tab to print", "bad");
+});
+const printParams = new URLSearchParams(location.search);
+let printOnLoad = printParams.get("print") === "1";
+if (printOnLoad) {
+  const c = printParams.get("cls"); if (["both", "prealgebra", "algebra1"].includes(c)) view.cls = c;
+  view.unit = printParams.get("unit") || "all"; view.clean = printParams.get("clean") === "1";
+  scrolledToday = true;
+}
 addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 </script>
 </body>
